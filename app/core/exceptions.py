@@ -1,0 +1,83 @@
+"""Application errors and the handlers that turn every failure into the error envelope."""
+
+import logging
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from app.core.logging import REQUEST_ID_HEADER
+from app.schemas.common import ErrorBody, ErrorDetail, ErrorEnvelope
+
+logger = logging.getLogger(__name__)
+
+# Fixed messages for framework errors, so clients never see framework wording or internals.
+_HTTP_ERRORS: dict[int, tuple[str, str]] = {
+    401: ("NOT_AUTHENTICATED", "Authentication required."),
+    403: ("FORBIDDEN", "Action not permitted."),
+    404: ("NOT_FOUND", "Resource not found."),
+    405: ("METHOD_NOT_ALLOWED", "Method not allowed for this resource."),
+}
+
+
+class AppError(Exception):
+    """Base for errors raised on purpose; services raise these, never HTTPException."""
+
+    def __init__(
+        self,
+        code: str,
+        message: str,
+        status_code: int = 400,
+        details: list[ErrorDetail] | None = None,
+        headers: dict[str, str] | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+        self.status_code = status_code
+        self.details = details or []
+        self.headers = headers
+
+
+def error_response(
+    status_code: int,
+    code: str,
+    message: str,
+    details: list[ErrorDetail] | None = None,
+    headers: dict[str, str] | None = None,
+) -> JSONResponse:
+    body = ErrorEnvelope(error=ErrorBody(code=code, message=message, details=details or []))
+    return JSONResponse(status_code=status_code, content=body.model_dump(), headers=headers)
+
+
+async def handle_app_error(request: Request, exc: AppError) -> JSONResponse:
+    return error_response(exc.status_code, exc.code, exc.message, exc.details, exc.headers)
+
+
+async def handle_validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
+    # Only location and message: echoing the input could return a password or token.
+    details = [
+        ErrorDetail(field=".".join(str(part) for part in error["loc"]), message=error["msg"])
+        for error in exc.errors()
+    ]
+    return error_response(422, "VALIDATION_ERROR", "Invalid request.", details)
+
+
+async def handle_http_exception(request: Request, exc: StarletteHTTPException) -> JSONResponse:
+    code, message = _HTTP_ERRORS.get(exc.status_code, ("HTTP_ERROR", "Request failed."))
+    return error_response(exc.status_code, code, message, headers=exc.headers)
+
+
+async def handle_unexpected_error(request: Request, exc: Exception) -> JSONResponse:
+    request_id = getattr(request.state, "request_id", None)
+    logger.exception("unhandled error", extra={"request_id": request_id})
+    headers = {REQUEST_ID_HEADER: request_id} if request_id else None
+    return error_response(500, "INTERNAL_ERROR", "An unexpected error occurred.", headers=headers)
+
+
+def register_exception_handlers(app: FastAPI) -> None:
+    app.add_exception_handler(AppError, handle_app_error)
+    app.add_exception_handler(RequestValidationError, handle_validation_error)
+    app.add_exception_handler(StarletteHTTPException, handle_http_exception)
+    app.add_exception_handler(Exception, handle_unexpected_error)

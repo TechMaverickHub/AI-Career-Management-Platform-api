@@ -1,0 +1,13 @@
+"""Collects the v1 routers; mounted at /api/v1 by the app factory."""
+
+from fastapi import APIRouter
+
+from app.api.v1 import health
+from app.schemas.common import ErrorEnvelope
+
+API_PREFIX = "/api/v1"
+
+api_router = APIRouter(
+    responses={500: {"model": ErrorEnvelope, "description": "Unexpected server error"}}
+)
+api_router.include_router(health.router)
