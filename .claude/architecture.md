@@ -126,8 +126,11 @@ conflict, browser automation, authorization.
 ## Data sanitization and sync boundary
 
 `app/utils/sanitization.py` is the single gate before any text leaves the machine (LLM,
-GitHub, Telegram). It removes emails, phone numbers, URLs to personal profiles, salary
-figures where configured, and recruiter names. Sensitive fields (`current_salary`, recruiter
+GitHub, Telegram). As built (task 004), `sanitize_text` masks emails (`[email]`), URLs
+(`[url]`) and phone numbers of 10+ digits (`[phone]`); shorter numbers such as years and
+salaries stay. It does not detect names; recruiter names are kept out by never sending
+recruiter records, and AI tasks add their own checks. Structured records are sanitized by
+choosing fields: `build_snapshot_content` leaves salaries out. Sensitive fields (`current_salary`, recruiter
 contact details, resumes, screenshots, conversation history) are never part of a sanitized
 record. GitHub and Telegram receive sanitized records only.
 

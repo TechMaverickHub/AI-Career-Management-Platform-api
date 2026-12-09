@@ -3,7 +3,8 @@
 SQLite, managed **only** through SQLAlchemy 2.0 models and Alembic migrations. Raw SQL appears
 only inside migrations (pragmas, indexes, batch rewrites).
 
-> Status: migrations `0001_baseline` (task 002) and `0002_auth` (task 003). Tables marked ✅
+> Status: migrations `0001_baseline` (task 002), `0002_auth` (task 003) and
+> `0003_career_profile` (task 004). Tables marked ✅
 > exist; the rest list the task that will create them. Update this file when a migration lands.
 
 ## Conventions
@@ -41,12 +42,15 @@ only inside migrations (pragmas, indexes, batch rewrites).
 - **revoked_tokens**: `jti PK`, `expires_at` (indexed), `revoked_at`. Written on logout; rows
   past `expires_at` are purged on each logout.
 
-### career profile (task 004)
-- **career_profiles**: `id`, `target_roles JSON`, `experience_years`, `preferred_locations JSON`,
-  `preferred_company_types JSON`, `current_salary`, `expected_salary`, `career_goals`,
-  `created_at`, `updated_at`. One row (single user).
-- **profile_snapshots**: `id`, `profile_version int`, `sanitized_content JSON`,
-  `source (manual|import|naukri|optimizer)`, `captured_at`. Unique `profile_version`.
+### career profile (task 004 ✅, migration `0003_career_profile`)
+- **career_profiles**: `id`, `target_roles JSON list`, `experience_years REAL` (CHECK 0–60 or
+  null), `preferred_locations JSON list`, `preferred_company_types JSON list`,
+  `current_salary INT`, `expected_salary INT` (whole ₹/year, private), `career_goals TEXT`
+  (original text), `created_at`, `updated_at`. One row (single user), created on first read.
+- **profile_snapshots**: `id`, `profile_version INT` unique, `sanitized_content JSON`
+  (roles, experience, locations, company types, sanitized goals; no salaries),
+  `source` CHECK `manual|import` (`naukri` in task 019 and `optimizer` in task 012 extend it),
+  `captured_at`. Written only when the sanitized content differs from the latest snapshot.
 
 ### audit (task 005, extended in 014)
 - **audit_events**: `id`, `event_type`, `entity_type`, `entity_id`, `summary` (sanitized),

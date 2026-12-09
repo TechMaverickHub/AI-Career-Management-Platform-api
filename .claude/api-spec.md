@@ -58,10 +58,10 @@ revoked). Protected routers depend on `CurrentUser` (`app/core/dependencies.py`)
 ## career-profile
 | Method | Path | Notes | Task |
 |---|---|---|---|
-| GET | `career-profile` | The single career profile (created empty on first read) | 004 |
-| PUT | `career-profile` | Full update; writes a snapshot of the sanitized content | 004 |
-| POST | `career-profile/import` | Import already sanitized profile data; creates a snapshot | 004 |
-| GET | `career-profile/snapshots` | Version history, newest first, paginated | 004 |
+| GET | `career-profile` | The single profile `{id, target_roles[], experience_years, preferred_locations[], preferred_company_types[], current_salary, expected_salary, career_goals, created_at, updated_at}`; created empty on first read | 004 ✅ |
+| PUT | `career-profile` | Full replacement (omitted fields become empty/null). Body: lists ≤ 20 items of ≤ 100 chars (trimmed, case-insensitive duplicates dropped), `experience_years` 0–60 with one decimal, salaries 0–100,000,000 (₹/year), `career_goals` ≤ 2,000 chars. `meta.snapshot_version`: new snapshot version, or null when the sanitized content is unchanged | 004 ✅ |
+| POST | `career-profile/import` | Same body and response as PUT; the snapshot's `source` is `import` | 004 ✅ |
+| GET | `career-profile/snapshots` | Paginated, newest first: `[{id, profile_version, source, captured_at, sanitized_content}]`. Content holds roles, experience, locations, company types and sanitized goals; **never salaries** | 004 ✅ |
 
 ## profile-optimizer
 | Method | Path | Notes | Task |

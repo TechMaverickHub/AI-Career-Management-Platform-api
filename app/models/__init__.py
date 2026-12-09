@@ -2,5 +2,6 @@
 
 from app.models.auth import RevokedToken, User
 from app.models.base import Base
+from app.models.career_profile import CareerProfile, ProfileSnapshot
 
-__all__ = ["Base", "RevokedToken", "User"]
+__all__ = ["Base", "CareerProfile", "ProfileSnapshot", "RevokedToken", "User"]
