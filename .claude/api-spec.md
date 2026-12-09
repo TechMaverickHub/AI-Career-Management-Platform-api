@@ -117,11 +117,15 @@ An application is recorded, never submitted by the API.
 ## recruiters
 | Method | Path | Notes | Task |
 |---|---|---|---|
-| GET | `recruiters` | List | 008 |
-| POST | `recruiters` | Create; contact details stay local | 008 |
-| PATCH | `recruiters/{id}` | Update | 008 |
-| POST | `recruiters/{id}/interactions` | Add an interaction | 008 |
-| GET | `recruiters/{id}/interactions` | History | 008 |
+| GET | `recruiters` | Paginated: `[{id, name, company {id, name, website, industry} \| null, email, phone, notes, last_contacted_at, created_at, updated_at}]`. Filters `q` (name substring), `company` (substring; `%` and `_` literal). `sort` one of `name`, `last_contacted_at`, `updated_at`, `-` for descending, default `-last_contacted_at`; never-contacted last | 008 ✅ |
+| POST | `recruiters` | **201**. Required `name` (≤ 200); optional `company_name` (shared company, matched like job import), `email` (≤ 254, `name@domain.tld` shape), `phone` (6–15 digits; `+ ( ) - .` and spaces allowed), `notes` (≤ 5,000). Contact details stay local; validation errors never echo them | 008 ✅ |
+| PATCH | `recruiters/{id}` | Partial; null clears an optional field and `company_name: null` unlinks; `name` cannot be null; 404 | 008 ✅ |
+| POST | `recruiters/{id}/interactions` | **201**. `interaction_type` `email\|call\|message\|meeting\|other`; optional `message` (1–10,000), `interaction_date` (offset required, returned UTC; default now; at most 5 min in the future), `next_follow_up` (date). Moves `last_contacted_at` forward only. 404 | 008 ✅ |
+| GET | `recruiters/{id}/interactions` | Paginated, newest `interaction_date` first: `[{id, recruiter_id, interaction_type, message, interaction_date, next_follow_up, created_at}]`; 404 | 008 ✅ |
+
+Nothing here messages a recruiter. Audit events: `recruiter.created`, `recruiter.updated`
+(`{fields}`), `recruiter.interaction_added` (`{interaction_type}`); never names, contact
+details, notes or messages.
 
 ## skills
 | Method | Path | Notes | Task |

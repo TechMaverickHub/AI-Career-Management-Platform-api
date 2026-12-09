@@ -5,7 +5,7 @@ only inside migrations (pragmas, indexes, batch rewrites).
 
 > Status: migrations `0001_baseline` (task 002), `0002_auth` (task 003),
 > `0003_career_profile` (task 004), `0004_audit_events` (task 005), `0005_jobs` (task 006)
-> and `0006_applications` (task 007). Tables marked ✅
+> `0006_applications` (task 007) and `0007_recruiters` (task 008). Tables marked ✅
 > exist; the rest list the task that will create them. Update this file when a migration lands.
 
 ## Conventions
@@ -93,10 +93,16 @@ only inside migrations (pragmas, indexes, batch rewrites).
   `created_at`, `updated_at`. Index `(status, next_follow_up)`. `match_score` arrives with
   scoring in task 011.
 
-### recruiters (task 008)
-- **recruiters**: `id`, `name`, `company`, `email`, `phone`, `notes`. Contact fields stay local.
-- **recruiter_interactions**: `id`, `recruiter_id FK CASCADE`, `interaction_type`, `message`,
-  `interaction_date`, `extracted_actions JSON`, `confirmation_status`, `next_follow_up`.
+### recruiters (task 008 ✅, migration `0007_recruiters`)
+- **recruiters**: `id`, `name VARCHAR(200)`, `company_id FK` (nullable, indexed; the shared
+  `companies` row), `email VARCHAR(254)`, `phone VARCHAR(30)`, `notes TEXT`,
+  `last_contacted_at` (indexed; the latest interaction date, only moves forward),
+  `created_at`, `updated_at`. **Contact fields, notes and messages stay local:** never in
+  logs, audit events, AI input or GitHub.
+- **recruiter_interactions**: `id`, `recruiter_id FK CASCADE` (indexed), `interaction_type`
+  CHECK `email|call|message|meeting|other`, `message TEXT`, `interaction_date`,
+  `next_follow_up DATE`, `created_at`. `extracted_actions JSON` and `confirmation_status`
+  arrive with the recruiter agent (task 015).
 
 ### skills (task 009)
 - **skills**: `id`, `name unique`, `category`,
