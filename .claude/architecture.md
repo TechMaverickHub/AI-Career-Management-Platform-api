@@ -106,11 +106,18 @@ conflict, browser automation, authorization.
 ## Security model
 
 - Single user. The API binds to `127.0.0.1`; CORS allows only configured origins.
-- `POST /auth/login` issues a short-lived JWT carrying `sub` and `jti`. Every other endpoint
-  requires it (dependency in `app/core/dependencies.py`). Logout stores the `jti` in a
-  revocation table until it expires.
-- Passwords are hashed with argon2id. Login is rate limited, and a failed login never says
-  whether the username exists.
+- `POST /auth/login` issues a 60-minute HS256 JWT carrying `sub`, `jti`, `iat`, `exp` and
+  `ver` (the user's `token_version`). Every other endpoint except health requires it through
+  `CurrentUser` (`app/core/dependencies.py`).
+- Revocation: logout stores the `jti` in `revoked_tokens` until it expires; a password change
+  increments `token_version`, which invalidates every older token at once.
+- Passwords are hashed with argon2id. Failed logins are limited to 5 per username in 5
+  minutes (in memory). Unknown usernames still run one argon2 check, so neither the response
+  nor its timing says whether the username exists.
+- The user is created by `python -m app.cli create-user`, never over HTTP. `app/cli.py` sits
+  at the top of `app/` because it composes config, database and services.
+- The app is built only by the factory (`uvicorn app.main:create_app --factory`): settings
+  are required, so importing `app.main` must not build an app.
 - Secrets (`JWT_SECRET_KEY`, provider keys) come from `.env`; GitHub tokens are read from
   Windows Credential Manager.
 - Logs are redacted: no passwords, tokens, contact details or full prompts.

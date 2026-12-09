@@ -6,7 +6,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 
 from app.core.database import DbSession, check_database
-from app.schemas.common import Envelope, ErrorEnvelope, success_response
+from app.schemas.common import Envelope, error_responses, success_response
 
 router = APIRouter(tags=["health"])
 
@@ -19,7 +19,7 @@ class HealthData(BaseModel):
 @router.get(
     "/health",
     summary="Health check (public)",
-    responses={503: {"model": ErrorEnvelope, "description": "Database unreachable"}},
+    responses=error_responses(503),
 )
 def get_health(db: DbSession) -> Envelope[HealthData]:
     check_database(db)

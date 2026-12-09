@@ -2,7 +2,10 @@
 
 from functools import lru_cache
 
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+MIN_SECRET_LENGTH = 32
 
 
 class Settings(BaseSettings):
@@ -14,7 +17,18 @@ class Settings(BaseSettings):
     # The React dev server; JSON list in the environment, e.g. '["http://localhost:5173"]'.
     cors_allowed_origins: list[str] = ["http://localhost:5173"]
 
+    # Required, no default: a guessable signing key would let anyone forge a token.
+    jwt_secret_key: SecretStr
+    jwt_expires_minutes: int = 60
+
+    @field_validator("jwt_secret_key")
+    @classmethod
+    def secret_is_long_enough(cls, value: SecretStr) -> SecretStr:
+        if len(value.get_secret_value()) < MIN_SECRET_LENGTH:
+            raise ValueError(f"must be at least {MIN_SECRET_LENGTH} characters")
+        return value
+
 
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()
+    return Settings()  # type: ignore[call-arg]  (required fields come from the environment)

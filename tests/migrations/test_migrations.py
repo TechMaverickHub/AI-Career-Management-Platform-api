@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from alembic import command
+from alembic.script import ScriptDirectory
 from sqlalchemy import create_engine, inspect, text
 
 from tests.conftest import alembic_config, sqlite_url
@@ -22,7 +23,7 @@ def test_upgrade_head_then_downgrade_base_on_an_empty_database(tmp_path: Path) -
     config = alembic_config(url)
 
     command.upgrade(config, "head")
-    assert _current_revision(url) == "0001"
+    assert _current_revision(url) == ScriptDirectory.from_config(config).get_current_head()
 
     command.downgrade(config, "base")
     assert _current_revision(url) is None

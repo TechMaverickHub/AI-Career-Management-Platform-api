@@ -121,7 +121,8 @@ Guardrails:
 - ❌ Automatic Naukri save, resume upload, application submission or recruiter message.
 
 ## Workflow
-One feature at a time. Plan in `.claude/tasks/NNN-*.md`, get approval, implement, then update
+One feature at a time. Plan in `.claude/tasks/NNN-*.md`, implement straight away (no approval
+step), then update
 the checklist and handover sections and [tasks.md](tasks.md).
 
 ## Version control
@@ -133,7 +134,7 @@ the checklist and handover sections and [tasks.md](tasks.md).
 - Commit `pyproject.toml` and `uv.lock` together; commit migrations with their model change.
 
 ## Refactoring
-- Refactor only code touched by the current task, or as its own approved task. Never mix a
+- Refactor only code touched by the current task, or as its own task. Never mix a
   refactor with a behaviour change in the same commit.
 - Small cleanups go into the task doc's "Future improvements"; plan a cleanup task after every
   few feature tasks.

@@ -1,6 +1,6 @@
 # AI Career Management Platform API — Plan
 
-Backend only. One feature per task file; each plan is approved before it is implemented
+Backend only. One feature per task file; each plan is written, then implemented straight away
 ([CLAUDE.md](CLAUDE.md)). Order of priority: **a stable, tested foundation first, then core
 CRUD, then deterministic career intelligence, and only then AI orchestration and
 integrations.** Agentic behaviour comes after the deterministic parts are shown to work.

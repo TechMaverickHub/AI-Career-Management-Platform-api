@@ -3,14 +3,16 @@
 SQLite, managed **only** through SQLAlchemy 2.0 models and Alembic migrations. Raw SQL appears
 only inside migrations (pragmas, indexes, batch rewrites).
 
-> Status: Alembic is set up with the empty baseline `0001` (task 002); no tables exist yet.
-> Each table lists the task that creates it. Update this file when a migration lands.
+> Status: migrations `0001_baseline` (task 002) and `0002_auth` (task 003). Tables marked ✅
+> exist; the rest list the task that will create them. Update this file when a migration lands.
 
 ## Conventions
 
-- **PKs:** UUID4 strings (`CHAR(36)`), generated in Python.
-- **Timestamps:** timezone-aware UTC. `created_at` is set on insert; `updated_at` where rows
-  change. SQLite drops `tzinfo`, so a custom column type re-attaches UTC on read.
+- **PKs:** UUID4 strings (`VARCHAR(36)`), generated in Python: `id: Mapped[UUIDPk]`.
+- **Timestamps:** timezone-aware UTC. `TimestampMixin` adds `created_at` (set on insert) and
+  `updated_at` (set on insert and update), both from Python. SQLite drops `tzinfo`, so a
+  custom column type re-attaches UTC on read.
+- **Migrations never import app code:** `env.py` renders `UTCDateTime` as `sa.DateTime()`.
 - **Enums:** `VARCHAR` with a `CHECK` constraint (SQLite has no enum type and altering a
   `CHECK` is a batch migration).
 - **JSON:** flexible structured metadata (`JSON` columns); anything filtered or sorted gets a
@@ -31,9 +33,13 @@ only inside migrations (pragmas, indexes, batch rewrites).
 
 ## Tables
 
-### auth (task 003)
-- **users**: `id`, `username unique`, `password_hash (argon2id)`, `created_at`, `updated_at`.
-- **revoked_tokens**: `jti PK`, `expires_at`, `revoked_at`. Rows past `expires_at` are purged.
+### auth (task 003 ✅, migration `0002_auth`)
+- **users**: `id`, `username VARCHAR(50)` unique, CHECK `username = lower(username)`,
+  `password_hash (argon2id)`, `token_version INT DEFAULT 0` (incremented on password change;
+  tokens carrying an older version are rejected), `created_at`, `updated_at`. One row: the
+  CLI refuses a second user.
+- **revoked_tokens**: `jti PK`, `expires_at` (indexed), `revoked_at`. Written on logout; rows
+  past `expires_at` are purged on each logout.
 
 ### career profile (task 004)
 - **career_profiles**: `id`, `target_roles JSON`, `experience_years`, `preferred_locations JSON`,

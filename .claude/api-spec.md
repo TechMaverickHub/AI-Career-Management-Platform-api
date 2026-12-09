@@ -37,13 +37,16 @@ Lists put `{page, page_size, total}` in `meta`. Failure:
 ## auth
 | Method | Path | Notes | Task |
 |---|---|---|---|
-| POST | `auth/login` | public; JSON `{username, password}` → `{access_token, token_type: "bearer", expires_in}`. Same 401 `INVALID_CREDENTIALS` for unknown user and wrong password; rate limited | 003 |
-| POST | `auth/logout` | revokes the current token's `jti` | 003 |
-| GET | `auth/me` | `{id, username}` | 003 |
-| POST | `auth/change-password` | `{current_password, new_password}`; revokes the current token | 003 |
+| POST | `auth/login` | public; JSON `{username (1–50, case-insensitive), password (1–128)}` → `{access_token, token_type: "bearer", expires_in}` (seconds, 3600 default). Same 401 `INVALID_CREDENTIALS` for unknown user and wrong password. 5 failures per username in 5 min → 429 `RATE_LIMITED` + `Retry-After` | 003 ✅ |
+| POST | `auth/logout` | revokes the current token (its `jti`) until it expires; other tokens stay valid; `data: null` | 003 ✅ |
+| GET | `auth/me` | `{id, username}` | 003 ✅ |
+| POST | `auth/change-password` | `{current_password, new_password (12–128, different)}`; revokes **every** existing token, so log in again; `data: null`. Wrong current password or unchanged password → 422 on that field (not 401: the session is still valid) | 003 ✅ |
 
-The user is created by a CLI command (`uv run python -m app.core.cli create-user`, password
-prompted), not over HTTP. A 401 carries `WWW-Authenticate: Bearer`.
+The user is created by a CLI command (`uv run python -m app.cli create-user --username <name>`,
+password prompted twice; refuses a second user), not over HTTP. Usernames are 3–50
+characters `[a-z0-9._-]`, stored lower-case. A 401 `NOT_AUTHENTICATED` carries
+`WWW-Authenticate: Bearer` and the same message for every cause (missing, invalid, expired,
+revoked). Protected routers depend on `CurrentUser` (`app/core/dependencies.py`).
 
 ## dashboard
 | Method | Path | Notes | Task |

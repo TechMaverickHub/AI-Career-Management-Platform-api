@@ -2,9 +2,8 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from app.core.config import Settings
 from app.main import create_app
-from tests.conftest import ALLOWED_ORIGIN, sqlite_url
+from tests.conftest import ALLOWED_ORIGIN, make_settings, sqlite_url
 
 
 def test_health_is_public_and_uses_the_success_envelope(client: TestClient) -> None:
@@ -23,8 +22,10 @@ def test_health_is_503_without_internals_when_the_database_is_unreachable(
     tmp_path: Path,
 ) -> None:
     # A directory is not a database file, so SQLite cannot open it.
-    settings = Settings(_env_file=None, database_url=sqlite_url(tmp_path))
-    client = TestClient(create_app(settings), raise_server_exceptions=False)
+    client = TestClient(
+        create_app(make_settings(database_url=sqlite_url(tmp_path))),
+        raise_server_exceptions=False,
+    )
 
     response = client.get("/api/v1/health")
 

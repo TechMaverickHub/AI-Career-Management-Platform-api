@@ -1,4 +1,8 @@
-"""FastAPI app factory: logging, database, error handlers, middleware and routers."""
+"""FastAPI app factory: logging, database, error handlers, middleware and routers.
+
+Run with `uvicorn app.main:create_app --factory`. There is no module-level app: building one
+needs the settings (JWT secret), and importing this module must work without a `.env`.
+"""
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -11,6 +15,7 @@ from app.core.config import Settings, get_settings
 from app.core.database import create_db_engine, create_session_factory
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import REQUEST_ID_HEADER, RequestContextMiddleware, configure_logging
+from app.services.auth_service import create_login_limiter
 
 
 @asynccontextmanager
@@ -29,9 +34,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         description="Local backend for a personal career management platform.",
         lifespan=lifespan,
     )
-    # One engine per app, so tests get an isolated database just by passing other settings.
+    # Per-app state, so tests get an isolated database and limiter by passing other settings.
+    app.state.settings = settings
     app.state.engine = create_db_engine(settings.database_url)
     app.state.session_factory = create_session_factory(app.state.engine)
+    app.state.login_limiter = create_login_limiter()
 
     register_exception_handlers(app)
     # Middleware added last runs outermost: CORS wraps the request log and handled errors.
@@ -45,6 +52,3 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.include_router(api_router, prefix=API_PREFIX)
     return app
-
-
-app = create_app()

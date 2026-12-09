@@ -7,20 +7,36 @@ import app.models  # noqa: F401  (registers every model on Base.metadata)
 from app.core.config import get_settings
 from app.core.database import create_db_engine
 from app.core.logging import configure_logging
-from app.models.base import Base
+from app.models.base import Base, UTCDateTime
 
 config = context.config
-settings = get_settings()
-configure_logging(settings.log_level)
 
-# Tests pass their temporary database through attributes; otherwise use the app setting.
-database_url: str = config.attributes.get("database_url") or settings.database_url
+
+def _database_url() -> str:
+    """Tests pass their temporary database in; otherwise use the app settings (and .env)."""
+    if url := config.attributes.get("database_url"):
+        return url
+    settings = get_settings()
+    configure_logging(settings.log_level)
+    return settings.database_url
+
+
+database_url = _database_url()
+
+
+def render_item(type_: str, obj: object, autogen_context: object) -> str | bool:
+    """Write app column types as their storage type, so migrations never import app code."""
+    if type_ == "type" and isinstance(obj, UTCDateTime):
+        return "sa.DateTime()"
+    return False
+
 
 # SQLite cannot ALTER most things; batch mode recreates the table instead.
 MIGRATION_OPTIONS = {
     "target_metadata": Base.metadata,
     "render_as_batch": True,
     "compare_type": True,
+    "render_item": render_item,
 }
 
 

@@ -28,6 +28,23 @@ class ErrorEnvelope(BaseModel):
     error: ErrorBody
 
 
+_ERROR_DESCRIPTIONS = {
+    401: "Not authenticated",
+    409: "Conflict",
+    422: "Validation error",
+    429: "Too many attempts",
+    503: "Service unavailable",
+}
+
+
+def error_responses(*status_codes: int) -> dict[int | str, dict[str, Any]]:
+    """OpenAPI `responses=` entries documenting the error envelope for these status codes."""
+    return {
+        code: {"model": ErrorEnvelope, "description": _ERROR_DESCRIPTIONS[code]}
+        for code in status_codes
+    }
+
+
 def success_response[DataT](
     data: DataT, message: str = "OK", meta: dict[str, Any] | None = None
 ) -> Envelope[DataT]:

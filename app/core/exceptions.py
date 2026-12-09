@@ -40,6 +40,40 @@ class AppError(Exception):
         self.headers = headers
 
 
+class NotAuthenticatedError(AppError):
+    """Missing, invalid, expired or revoked token. One message for every cause."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "NOT_AUTHENTICATED",
+            "Authentication required.",
+            status_code=401,
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+
+class FieldValidationError(AppError):
+    """A server-side check on one input field failed (the input passed schema validation)."""
+
+    def __init__(self, field: str, message: str) -> None:
+        super().__init__(
+            "VALIDATION_ERROR",
+            "Invalid request.",
+            status_code=422,
+            details=[ErrorDetail(field=field, message=message)],
+        )
+
+
+class RateLimitedError(AppError):
+    def __init__(self, retry_after_seconds: int) -> None:
+        super().__init__(
+            "RATE_LIMITED",
+            "Too many attempts. Try again later.",
+            status_code=429,
+            headers={"Retry-After": str(retry_after_seconds)},
+        )
+
+
 def error_response(
     status_code: int,
     code: str,

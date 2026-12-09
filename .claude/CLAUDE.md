@@ -1,8 +1,9 @@
-# Plan & Review Workflow
+# Plan & Implement Workflow
 
 ## Before Starting Any Work
 
-Always start in **Plan Mode**.
+Always plan first, in the task file (do not use the interactive Plan Mode: it waits for an
+approval this project does not require).
 
 1. Understand the requested feature.
 2. Break the work into the smallest possible MVP.
@@ -39,7 +40,8 @@ Each task document should include:
 - Future improvements
 - Checklist
 
-Do NOT begin implementation until I approve the plan.
+Once the plan is written, **start implementing immediately**, in the same turn. No approval
+or review step is required before, during or after implementation.
 
 ---
 
@@ -55,8 +57,10 @@ After completing each task:
 
 If new work is discovered:
 
-- Update the task document
-- Ask for approval before expanding scope.
+- If it is needed to meet the task's goal, do it and record it as a deviation in the task
+  document.
+- Otherwise, add it to the task document's "Future improvements" (or a new row in
+  [tasks.md](tasks.md)) instead of expanding the task.
 
 ---
 
@@ -102,19 +106,18 @@ Never implement multiple unrelated features in one response.
 
 Complete one phase before moving to the next ([plan.md](plan.md)).
 
-Before writing code:
+Before writing code, the task document records:
 
-- Explain the approach.
-- Identify edge cases.
-- Identify security concerns.
-- Explain tradeoffs.
+- The approach.
+- Edge cases.
+- Security concerns.
+- Tradeoffs.
 
 After writing code:
 
-- Explain what changed.
-- Explain why.
-- Suggest tests.
-- Wait for approval before continuing.
+- Write the tests and run them, with ruff.
+- Fill in the task document's checklist and handover: what changed and why.
+- Summarise the result. Do not wait for approval before the next step of the same task.
 
 # Code Quality Rules
 
@@ -225,9 +228,9 @@ Do not assume requirements that are not documented.
 ## Commands
 
 - Install: `uv sync`
-- Run API: `uv run uvicorn app.main:app --reload --host 127.0.0.1`
+- Run API: `uv run uvicorn app.main:create_app --factory --reload --host 127.0.0.1`
 - Migrate: `uv run alembic upgrade head`
 - Check migrations: `uv run alembic check`
-- Create the user: `uv run python -m app.core.cli create-user` (from task 003)
+- Create the user: `uv run python -m app.cli create-user --username <name>`
 - Test: `uv run pytest -q`
 - Lint: `uv run ruff check .` and `uv run ruff format --check .`
