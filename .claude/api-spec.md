@@ -1,0 +1,185 @@
+# AI Career Management Platform API — Endpoint Index
+
+A compact index. The machine contract is the live OpenAPI schema at `/openapi.json` (Swagger
+UI at `/docs`). Update both when an endpoint changes.
+
+Base URL: `http://127.0.0.1:8000/api/v1`. Single user: every endpoint except `auth/login` and
+the health checks needs `Authorization: Bearer <token>`. The Task column names the task that
+builds the endpoint; ✅ marks endpoints that exist.
+
+Every response carries an `X-Request-ID` header, matching the `request_id` in the log lines.
+
+## Response envelope
+
+Success:
+
+```json
+{"success": true, "data": {}, "message": "Operation completed", "meta": {}}
+```
+
+Lists put `{page, page_size, total}` in `meta`. Failure:
+
+```json
+{"success": false, "error": {"code": "VALIDATION_ERROR", "message": "Invalid request", "details": []}}
+```
+
+`details` is a list of `{field, message}` for validation errors, otherwise empty.
+
+## Conventions
+
+- Pagination `page` (from 1) and `page_size` (1–100, default 20); `sort` (`field` or `-field`);
+  `q` for text search; module-specific filters as query parameters.
+- Timestamps are ISO 8601 UTC. IDs are UUID strings.
+- A request with an unknown field is a 422 (`extra="forbid"`).
+- Sensitive career actions never take effect from one call: they create a draft that needs an
+  approval.
+
+## auth
+| Method | Path | Notes | Task |
+|---|---|---|---|
+| POST | `auth/login` | public; JSON `{username, password}` → `{access_token, token_type: "bearer", expires_in}`. Same 401 `INVALID_CREDENTIALS` for unknown user and wrong password; rate limited | 003 |
+| POST | `auth/logout` | revokes the current token's `jti` | 003 |
+| GET | `auth/me` | `{id, username}` | 003 |
+| POST | `auth/change-password` | `{current_password, new_password}`; revokes the current token | 003 |
+
+The user is created by a CLI command (`uv run python -m app.core.cli create-user`, password
+prompted), not over HTTP. A 401 carries `WWW-Authenticate: Bearer`.
+
+## dashboard
+| Method | Path | Notes | Task |
+|---|---|---|---|
+| GET | `dashboard/overview` | Counts and headline metrics: profile completeness, applications by status, jobs and recommendations, pending approvals, unread notifications | 005 |
+| GET | `dashboard/activity` | Recent activity from the audit log, paginated | 005 |
+| GET | `dashboard/health` | Application health: database, migrations, provider status | 005 |
+
+## career-profile
+| Method | Path | Notes | Task |
+|---|---|---|---|
+| GET | `career-profile` | The single career profile (created empty on first read) | 004 |
+| PUT | `career-profile` | Full update; writes a snapshot of the sanitized content | 004 |
+| POST | `career-profile/import` | Import already sanitized profile data; creates a snapshot | 004 |
+| GET | `career-profile/snapshots` | Version history, newest first, paginated | 004 |
+
+## profile-optimizer
+| Method | Path | Notes | Task |
+|---|---|---|---|
+| POST | `profile-optimizer/evaluate` | Evaluate the profile and create recommendations | 012 |
+| GET | `profile-optimizer/recommendations` | Filters `status`, `section` | 012 |
+| GET | `profile-optimizer/recommendations/{id}` | Details with evidence and confidence | 012 |
+| POST | `profile-optimizer/recommendations/{id}/approve` | Approve; queues the update (one per day) | 012, 019 |
+| POST | `profile-optimizer/recommendations/{id}/reject` | Reject | 012 |
+| POST | `profile-optimizer/recommendations/{id}/edit` | Edit the suggestion; needs re-approval | 012 |
+| POST | `profile-optimizer/recommendations/{id}/alternative` | Request an alternative suggestion | 015 |
+
+## jobs
+| Method | Path | Notes | Task |
+|---|---|---|---|
+| GET | `jobs` | Search; filters `status`, `company`, `location`, `min_score`, `q`; sorting | 006 |
+| GET | `jobs/{id}` | Details with sources and latest match score | 006 |
+| POST | `jobs/import` | Manual job description entry | 006 |
+| POST | `jobs/{id}/evaluate` | Deterministic match score, explanation optional | 011 |
+| GET | `jobs/recommendations` | Daily recommendations | 011 |
+| POST | `jobs/refresh` | Trigger collection; returns a run id, work happens in the background | 016 |
+| GET | `jobs/market-insights` | Aggregated market insights | 016 |
+
+## applications
+| Method | Path | Notes | Task |
+|---|---|---|---|
+| GET | `applications` | Filters `status`, `company`; sorting | 007 |
+| POST | `applications` | Create | 007 |
+| GET | `applications/{id}` | Details | 007 |
+| PATCH | `applications/{id}` | Update | 007 |
+| DELETE | `applications/{id}` | Delete | 007 |
+
+An application is recorded, never submitted by the API.
+
+## recruiters
+| Method | Path | Notes | Task |
+|---|---|---|---|
+| GET | `recruiters` | List | 008 |
+| POST | `recruiters` | Create; contact details stay local | 008 |
+| PATCH | `recruiters/{id}` | Update | 008 |
+| POST | `recruiters/{id}/interactions` | Add an interaction | 008 |
+| GET | `recruiters/{id}/interactions` | History | 008 |
+
+## skills
+| Method | Path | Notes | Task |
+|---|---|---|---|
+| GET | `skills` | List with evidence counts | 009 |
+| POST | `skills` | Add | 009 |
+| PATCH | `skills/{id}` | Update; a change to a verified skill needs approval | 009 |
+| GET | `skills/gaps` | Market skill gaps | 011 |
+| POST | `skills/{id}/verify` | Submit verification evidence | 009 |
+
+## learning
+| Method | Path | Notes | Task |
+|---|---|---|---|
+| GET | `learning/roadmap` | Current roadmap | 010 |
+| POST | `learning/roadmap/generate` | Generate a roadmap | 015 |
+| GET | `learning/activities` | List | 010 |
+| POST | `learning/activities` | Add | 010 |
+| PATCH | `learning/activities/{id}` | Update progress | 010 |
+
+## interviews
+| Method | Path | Notes | Task |
+|---|---|---|---|
+| GET | `interviews` | List | 010 |
+| POST | `interviews` | Create | 010 |
+| GET | `interviews/{id}` | Details | 010 |
+| PATCH | `interviews/{id}` | Update | 010 |
+| POST | `interviews/{id}/prepare` | Generate preparation material | 015 |
+
+## assistant
+| Method | Path | Notes | Task |
+|---|---|---|---|
+| POST | `assistant/chat` | Submit a message; runs the orchestrator | 014 |
+| GET | `assistant/conversations` | List | 014 |
+| GET | `assistant/conversations/{id}` | History | 014 |
+| GET | `assistant/runs/{id}` | Agent run details and audit trail | 014 |
+| GET | `assistant/memory` | Structured career memory | 014 |
+| PATCH | `assistant/memory/{id}` | Update memory; material changes need approval | 014 |
+
+## notifications
+| Method | Path | Notes | Task |
+|---|---|---|---|
+| GET | `notifications` | Filters `read`, `priority` | 010 |
+| PATCH | `notifications/{id}/read` | Mark read | 010 |
+| POST | `notifications/read-all` | Mark all read | 010 |
+
+## sync
+| Method | Path | Notes | Task |
+|---|---|---|---|
+| POST | `sync/github/pull` | Retrieve approved updates | 018 |
+| POST | `sync/github/push` | Push permitted sanitized records only | 018 |
+| GET | `sync/status` | Last sync and counts | 018 |
+| GET | `sync/queue` | Pending operations | 018 |
+| POST | `sync/resolve-conflict` | Resolve a recorded conflict | 018 |
+
+## settings and health
+| Method | Path | Notes | Task |
+|---|---|---|---|
+| GET | `health` | public; `data: {status: ok\|degraded}`. Task 002 adds `database: ok\|unreachable` | 001 ✅ |
+| GET | `settings` | Non-secret settings only | 005 |
+| PATCH | `settings` | Update editable settings | 005 |
+| GET | `settings/providers` | LLM provider status; never returns keys | 013 |
+
+## Error codes
+
+| Code | HTTP | When |
+|---|---|---|
+| `VALIDATION_ERROR` | 422 | Request fails validation or a server-side input check |
+| `NOT_AUTHENTICATED` | 401 | Missing, invalid, expired or revoked token |
+| `INVALID_CREDENTIALS` | 401 | Wrong username or password at `auth/login` |
+| `FORBIDDEN` | 403 | Action not permitted |
+| `NOT_FOUND` | 404 | Object or route does not exist |
+| `METHOD_NOT_ALLOWED` | 405 | Route exists but not for this method |
+| `CONFLICT` | 409 | Unique constraint, invalid state transition, or sync conflict |
+| `RATE_LIMITED` | 429 | Sensitive endpoint rate limit; `Retry-After` set |
+| `APPROVAL_REQUIRED` | 409 | A sensitive action was attempted without an approval (planned, P2+) |
+| `PROVIDER_UNAVAILABLE` | 503 | LLM provider timeout or failure after retries (planned, task 013) |
+| `PROVIDER_QUOTA_EXCEEDED` | 503 | Free-tier quota used up; never falls back to paid usage (planned, task 013) |
+| `INTEGRATION_ERROR` | 502 | Telegram, GitHub or job source failure (planned, P4) |
+| `DATABASE_ERROR` | 500 | Unexpected database failure (logged with request id) |
+| `INTERNAL_ERROR` | 500 | Anything unhandled (logged with request id) |
+
+Add new codes here when they are introduced.

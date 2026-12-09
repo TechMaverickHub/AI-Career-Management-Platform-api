@@ -1,0 +1,110 @@
+# AI Career Management Platform API — Database Schema
+
+SQLite, managed **only** through SQLAlchemy 2.0 models and Alembic migrations. Raw SQL appears
+only inside migrations (pragmas, indexes, batch rewrites).
+
+> Status: no tables exist yet. Each table lists the task that creates it. Update this file
+> when a migration lands.
+
+## Conventions
+
+- **PKs:** UUID4 strings (`CHAR(36)`), generated in Python.
+- **Timestamps:** timezone-aware UTC. `created_at` is set on insert; `updated_at` where rows
+  change. SQLite drops `tzinfo`, so a custom column type re-attaches UTC on read.
+- **Enums:** `VARCHAR` with a `CHECK` constraint (SQLite has no enum type and altering a
+  `CHECK` is a batch migration).
+- **JSON:** flexible structured metadata (`JSON` columns); anything filtered or sorted gets a
+  real column.
+- **Foreign keys:** enforced with `PRAGMA foreign_keys=ON` on every connection. Deletes are
+  `RESTRICT` unless stated; children that cannot exist alone cascade.
+- **Connection pragmas:** `foreign_keys=ON`, `journal_mode=WAL`, `busy_timeout`.
+- **Migrations:** `render_as_batch=True`, naming convention for constraints so batch
+  operations can drop them.
+- **Sensitive columns** (`current_salary`, `expected_salary`, recruiter contact fields) are
+  never included in sanitized snapshots, AI input or GitHub records.
+
+## Tables
+
+### auth (task 003)
+- **users**: `id`, `username unique`, `password_hash (argon2id)`, `created_at`, `updated_at`.
+- **revoked_tokens**: `jti PK`, `expires_at`, `revoked_at`. Rows past `expires_at` are purged.
+
+### career profile (task 004)
+- **career_profiles**: `id`, `target_roles JSON`, `experience_years`, `preferred_locations JSON`,
+  `preferred_company_types JSON`, `current_salary`, `expected_salary`, `career_goals`,
+  `created_at`, `updated_at`. One row (single user).
+- **profile_snapshots**: `id`, `profile_version int`, `sanitized_content JSON`,
+  `source (manual|import|naukri|optimizer)`, `captured_at`. Unique `profile_version`.
+
+### audit (task 005, extended in 014)
+- **audit_events**: `id`, `event_type`, `entity_type`, `entity_id`, `summary` (sanitized),
+  `metadata JSON`, `created_at`. Feeds `dashboard/activity`.
+
+### jobs (tasks 006, 011)
+- **companies**: `id`, `name unique`, `website`, `industry`,
+  `credibility_status (unknown|verified|suspicious)`, `watchlist_status`, `notes`.
+- **jobs**: `id`, `company_id FK`, `title`, `description`, `location`, `experience_min`,
+  `experience_max`, `salary_min`, `salary_max`, `salary_type`, `job_url`, `employment_type`,
+  `status (new|active|applied|archived|expired|manual_review)`, `published_at`, `collected_at`,
+  `expires_at`. Indexes `(status, collected_at)`, `company_id`.
+- **job_sources**: `id`, `job_id FK CASCADE`, `source_name`, `source_url`, `first_seen_at`,
+  `last_seen_at`. Unique `(source_name, source_url)`; basis for deduplication.
+- **job_match_scores**: `id`, `job_id FK CASCADE`, `overall_score`, `technical_fit`,
+  `experience_fit`, `role_relevance`, `location_fit`, `salary_fit`, `company_quality`,
+  `matched_skills JSON`, `missing_skills JSON`, `uncertainty JSON`, `explanation`,
+  `scoring_model_version`, `evaluated_at`.
+
+### applications (task 007)
+- **applications**: `id`, `job_id FK null`, `company_id FK`, `role`, `application_date`,
+  `status (planned|applied|screening|interview|offer|rejected|withdrawn)`, `match_score`,
+  `resume_version`, `next_follow_up`, `notes`. Index `(status, next_follow_up)`.
+
+### recruiters (task 008)
+- **recruiters**: `id`, `name`, `company`, `email`, `phone`, `notes`. Contact fields stay local.
+- **recruiter_interactions**: `id`, `recruiter_id FK CASCADE`, `interaction_type`, `message`,
+  `interaction_date`, `extracted_actions JSON`, `confirmation_status`, `next_follow_up`.
+
+### skills (task 009)
+- **skills**: `id`, `name unique`, `category`,
+  `verification_status (unverified|pending|verified)`, `proficiency`, `last_assessed_at`.
+- **skill_evidence**: `id`, `skill_id FK CASCADE`, `source_type`, `source_reference`,
+  `evidence_description`, `verified_at`.
+
+### learning, interviews, notifications (task 010)
+- **learning_activities**: `id`, `skill_id FK null`, `activity`, `status`, `hours_spent`,
+  `evidence`, `completed_at`.
+- **interviews**: `id`, `application_id FK`, `round`, `scheduled_at`, `interview_type`,
+  `feedback`, `strengths JSON`, `weaknesses JSON`, `next_actions JSON`.
+- **notifications**: `id`, `notification_type`, `title`, `message`, `priority`,
+  `channel (in_app|telegram)`, `read_at`, `created_at`. Idempotency key unique per
+  scheduled notification.
+
+### profile optimizer (tasks 012, 019)
+- **profile_recommendations**: `id`, `section`, `original_content`, `suggested_content`,
+  `reason`, `supporting_evidence JSON`, `confidence`, `status`, `prompt_version`, `created_at`,
+  `expires_at`.
+- **profile_approvals**: `id`, `recommendation_id FK`, `decision (approved|rejected|edited)`,
+  `edited_content`, `approved_at`, `decided_by (api|telegram)`.
+- **profile_update_queue**: `id`, `recommendation_id FK`, `idempotency_key unique`,
+  `approved_content`, `status` (the Naukri state machine in [architecture.md](architecture.md)),
+  `created_at`, `processed_at`, `failure_reason`. At most one item per day reaches `QUEUED`.
+
+### agents (tasks 014–015)
+- **agent_runs**: `id`, `agent_name`, `workflow_name`, `provider`, `model`, `prompt_version`,
+  `status`, `confidence`, `started_at`, `completed_at`, `error_summary`.
+- **agent_audit_logs**: `id`, `agent_run_id FK`, `event_type`, `sanitized_input_reference`,
+  `sanitized_output_reference`, `sources JSON`, `validation_result JSON`, `metadata JSON`,
+  `timestamp`. References, not full prompts or answers.
+- Conversations and memory tables are designed in task 014.
+
+### synchronisation (task 018)
+- **sync_events**: `id`, `entity_type`, `entity_id`, `operation`, `idempotency_key unique`,
+  `sync_status (pending|synced|conflict|failed)`, `conflict_data JSON`, `created_at`,
+  `synchronized_at`.
+
+## Migration discipline
+
+- One Alembic revision per model change, committed with the change.
+- `uv run alembic upgrade head` must work on an empty database file.
+- `uv run alembic check` must report no pending changes before handover.
+- Back up `data/*.db` before applying migrations to real data (task 020 automates this).

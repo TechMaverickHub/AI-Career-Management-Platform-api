@@ -1,0 +1,32 @@
+# AI Career Management Platform API — Task Index
+
+Task files live in `.claude/tasks/`, numbered in sequence. Each is planned and approved before
+it is implemented ([CLAUDE.md](CLAUDE.md)). Only the next task has a written plan; later rows
+are the intended order and get their own task file when they come up.
+
+| # | Task | Modules | Phase | Status |
+|---|---|---|---|---|
+| 001 | [Project setup: uv, FastAPI skeleton, config, logging, response and error envelopes, health, test harness](tasks/001-project-setup.md) | core, api | P0 | ✅ Done; 12 tests passed; app starts, health + envelopes + JSON logs |
+| 002 | Database: SQLAlchemy 2.0 base, SQLite pragmas, Alembic, session dependency | core, models | P0 | Not started |
+| 003 | Auth: `users`, JWT login/logout/me/change-password, password hashing, user bootstrap CLI | auth, core | P0 | Not started |
+| 004 | Career profile: `career_profiles`, `profile_snapshots`, get/put/import/snapshots | career_profile | P1 | Not started |
+| 005 | Dashboard overview/activity/health and the audit log foundation | dashboard, audit | P1 | Not started |
+| 006 | Jobs and companies: manual JD import, search, details | jobs | P1 | Not started |
+| 007 | Applications CRUD | applications | P1 | Not started |
+| 008 | Recruiters and interactions | recruiters | P1 | Not started |
+| 009 | Skills and skill evidence | skills | P1 | Not started |
+| 010 | Learning activities, interviews, notifications | learning, interviews, notifications | P1 | Not started |
+| 011 | Deterministic job matching engine and scores | jobs, utils | P2 | Not started |
+| 012 | Profile optimizer: recommendations, approvals, update queue states | profile_optimizer | P2 | Not started |
+| 013 | LLM provider abstraction, free-tier providers, structured output validation | integrations/llm | P3 | Not started |
+| 014 | LangGraph core: typed state, orchestrator, approval pauses, agent audit | agents | P3 | Not started |
+| 015 | Specialised agents (profile, matching, resume, skills, learning, recruiter, interview, analytics) | agents | P3 | Not started |
+| 016 | Job source adapters, deduplication, archiving | integrations/jobs | P4 | Not started |
+| 017 | Telegram adapter with sender verification | integrations/telegram | P4 | Not started |
+| 018 | GitHub synchronisation, idempotent sync events, conflict resolution | synchronization | P4 | Not started |
+| 019 | Naukri update state machine, queue APIs, screenshot verification records | profile_optimizer | P5 | Not started |
+| 020 | Hardening: offline workflows, error recovery, backup, security review | all | P6 | Not started |
+
+Next: write the task 002 plan (database + Alembic). The first delivery is 001–005 (see
+[plan.md](plan.md)).
+Status legend: 📝 plan written, 🔨 in progress, ✅ done (with test count and a one-line result).
