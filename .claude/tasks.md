@@ -11,7 +11,7 @@ are the intended order and get their own task file when they come up.
 | 003 | [Auth: `users`, JWT login/logout/me/change-password, password hashing, user bootstrap CLI](tasks/003-auth.md) | auth, core | P0 | ✅ Done; 52 tests passed; JWT login with revocation, rate limit, CLI user |
 | 004 | [Career profile: `career_profiles`, `profile_snapshots`, get/put/import/snapshots](tasks/004-career-profile.md) | career_profile | P1 | ✅ Done; 86 tests passed; profile API, sanitized snapshots, pagination |
 | 005 | [Dashboard overview/activity/health and the audit log foundation](tasks/005-dashboard-audit.md) | dashboard, audit | P1 | ✅ Done; 100 tests passed; audit events, dashboard overview/activity/health |
-| 006 | Jobs and companies: manual JD import, search, details | jobs | P1 | Not started |
+| 006 | [Jobs and companies: manual JD import, search, details](tasks/006-jobs-companies.md) | jobs | P1 | ✅ Done; 156 tests passed; dedup by URL and content, search, details |
 | 007 | Applications CRUD | applications | P1 | Not started |
 | 008 | Recruiters and interactions | recruiters | P1 | Not started |
 | 009 | Skills and skill evidence | skills | P1 | Not started |
@@ -27,7 +27,6 @@ are the intended order and get their own task file when they come up.
 | 019 | Naukri update state machine, queue APIs, screenshot verification records | profile_optimizer | P5 | Not started |
 | 020 | Hardening: offline workflows, error recovery, backup, security review | all | P6 | Not started |
 
-The first delivery (001–005) is complete: the frontend can start on auth, profile and
-dashboard. Next: task 006 (jobs and companies): plan, then implement. The first delivery is 001–005 (see
-[plan.md](plan.md)).
+The first delivery (001–005, see [plan.md](plan.md)) is complete: the frontend can start on
+auth, profile and dashboard. Next: task 007 (applications): plan, then implement.
 Status legend: 📝 plan written, 🔨 in progress, ✅ done (with test count and a one-line result).

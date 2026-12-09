@@ -4,7 +4,7 @@ SQLite, managed **only** through SQLAlchemy 2.0 models and Alembic migrations. R
 only inside migrations (pragmas, indexes, batch rewrites).
 
 > Status: migrations `0001_baseline` (task 002), `0002_auth` (task 003),
-> `0003_career_profile` (task 004) and `0004_audit_events` (task 005). Tables marked ✅
+> `0003_career_profile` (task 004), `0004_audit_events` (task 005) and `0005_jobs` (task 006). Tables marked ✅
 > exist; the rest list the task that will create them. Update this file when a migration lands.
 
 ## Conventions
@@ -59,15 +59,25 @@ only inside migrations (pragmas, indexes, batch rewrites).
   `created_at` (indexed). Written in the same transaction as the change it describes.
   Feeds `dashboard/activity` and the overview.
 
-### jobs (tasks 006, 011)
-- **companies**: `id`, `name unique`, `website`, `industry`,
-  `credibility_status (unknown|verified|suspicious)`, `watchlist_status`, `notes`.
-- **jobs**: `id`, `company_id FK`, `title`, `description`, `location`, `experience_min`,
-  `experience_max`, `salary_min`, `salary_max`, `salary_type`, `job_url`, `employment_type`,
-  `status (new|active|applied|archived|expired|manual_review)`, `published_at`, `collected_at`,
-  `expires_at`. Indexes `(status, collected_at)`, `company_id`.
-- **job_sources**: `id`, `job_id FK CASCADE`, `source_name`, `source_url`, `first_seen_at`,
-  `last_seen_at`. Unique `(source_name, source_url)`; basis for deduplication.
+### jobs (task 006 ✅, migration `0005_jobs`; scores in 011)
+- **companies**: `id`, `name VARCHAR(200)` (first spelling seen), `name_key` unique
+  (case-folded, whitespace collapsed; the match key), `website`, `industry`,
+  `credibility_status` CHECK `unknown|verified|suspicious` (default `unknown`),
+  `watchlist_status` CHECK `none|watching|excluded` (default `none`), `notes`, `created_at`,
+  `updated_at`. Created by job import; a later import fills an empty website or industry and
+  never overwrites one.
+- **jobs**: `id`, `company_id FK` (indexed), `title`, `description TEXT`, `location`,
+  `experience_min/max REAL`, `salary_min/max INT` (whole ₹), `salary_type` CHECK
+  `annual|monthly`, `job_url` (as given), `employment_type` CHECK
+  `full_time|part_time|contract|internship|temporary`, `status` CHECK
+  `new|active|applied|archived|expired|manual_review` (default `new`), `fingerprint
+  VARCHAR(64)` unique (SHA-256 of company key, title and description, normalised),
+  `published_at`, `collected_at`, `expires_at`, `created_at`, `updated_at`. CHECKs min ≤ max
+  for experience and salary. Index `(status, collected_at)`.
+- **job_sources**: `id`, `job_id FK CASCADE` (indexed), `source_name` (`manual` so far),
+  `source_url` (normalised URL, indexed; null for a pasted JD without a link),
+  `first_seen_at`, `last_seen_at`. Unique `(source_name, source_url)`. A URL seen by any
+  source identifies the job.
 - **job_match_scores**: `id`, `job_id FK CASCADE`, `overall_score`, `technical_fit`,
   `experience_fit`, `role_relevance`, `location_fit`, `salary_fit`, `company_quality`,
   `matched_skills JSON`, `missing_skills JSON`, `uncertainty JSON`, `explanation`,

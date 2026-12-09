@@ -18,9 +18,15 @@ class ActivityOverview(BaseModel):
     last_login_at: datetime | None
 
 
+class JobsOverview(BaseModel):
+    total: int
+    by_status: dict[str, int]
+
+
 class DashboardOverview(BaseModel):
     profile: ProfileOverview
     activity: ActivityOverview
+    jobs: JobsOverview
 
 
 class AuditEventResponse(BaseModel):

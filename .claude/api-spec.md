@@ -51,8 +51,8 @@ revoked). Protected routers depend on `CurrentUser` (`app/core/dependencies.py`)
 ## dashboard
 | Method | Path | Notes | Task |
 |---|---|---|---|
-| GET | `dashboard/overview` | `{profile: {completeness_percent, missing_fields[], latest_snapshot_version, updated_at}, activity: {events_last_7_days, last_login_at}}`. Read-only: never creates the profile. Completeness counts 6 fields (roles, experience, locations, company types, expected salary, goals). Later tasks add sections (applications, jobs, approvals, notifications); the response only grows | 005 ✅ |
-| GET | `dashboard/activity` | Audit events, newest first, paginated: `[{id, event_type, entity_type, entity_id, summary, metadata, created_at}]`. Event types so far: `auth.login`, `auth.login_failed`, `auth.logout`, `auth.password_changed`, `career_profile.updated`, `career_profile.imported` | 005 ✅ |
+| GET | `dashboard/overview` | `{profile: {completeness_percent, missing_fields[], latest_snapshot_version, updated_at}, activity: {events_last_7_days, last_login_at}, jobs: {total, by_status: {<every status>: n}}}` (`jobs` added in 006). Read-only: never creates the profile. Completeness counts 6 fields (roles, experience, locations, company types, expected salary, goals). Later tasks add sections (applications, jobs, approvals, notifications); the response only grows | 005 ✅ |
+| GET | `dashboard/activity` | Audit events, newest first, paginated: `[{id, event_type, entity_type, entity_id, summary, metadata, created_at}]`. Event types so far: `auth.login`, `auth.login_failed`, `auth.logout`, `auth.password_changed`, `career_profile.updated`, `career_profile.imported`, `job.imported` (006; new jobs only, not duplicates) | 005 ✅ |
 | GET | `dashboard/health` | `{status: ok\|degraded, database: "ok", migrations: {current, head, up_to_date}, version}`; `degraded` (200) when the database is behind the code's migrations. Provider status is added in task 013 | 005 ✅ |
 
 ## career-profile
@@ -77,9 +77,9 @@ revoked). Protected routers depend on `CurrentUser` (`app/core/dependencies.py`)
 ## jobs
 | Method | Path | Notes | Task |
 |---|---|---|---|
-| GET | `jobs` | Search; filters `status`, `company`, `location`, `min_score`, `q`; sorting | 006 |
-| GET | `jobs/{id}` | Details with sources and latest match score | 006 |
-| POST | `jobs/import` | Manual job description entry | 006 |
+| GET | `jobs` | Search, paginated: `q` (title and description), `company`, `location` (case-insensitive substrings; `%` and `_` are literal), `status`; `sort` one of `collected_at`, `published_at`, `title`, `-` prefix for descending, default `-collected_at`; jobs without `published_at` sort last. Items: the job without `description`, with `company {id, name, website, industry}`. `min_score` arrives with scores in 011 | 006 ✅ |
+| GET | `jobs/{id}` | The job with `description`, `sources [{source_name, source_url, first_seen_at, last_seen_at}]`, timestamps; 404 `NOT_FOUND`. Latest match score added in 011 | 006 ✅ |
+| POST | `jobs/import` | Manual JD. Required `title`, `company_name` (≤ 200), `description` (≤ 50,000); optional `company_website`, `company_industry`, `location`, `experience_min/max` (0–60), `salary_min/max` (₹, `salary_type` `annual\|monthly` required with either), `employment_type`, `job_url` (http/https only), `published_at`, `expires_at` (offset required; returned in UTC). Ranges must not be reversed. **201** new job, `meta.duplicate: false`; **200** existing job, `meta.duplicate: true`, when the normalised URL or the content (company, title, description, ignoring case and spacing) was imported before | 006 ✅ |
 | POST | `jobs/{id}/evaluate` | Deterministic match score, explanation optional | 011 |
 | GET | `jobs/recommendations` | Daily recommendations | 011 |
 | POST | `jobs/refresh` | Trigger collection; returns a run id, work happens in the background | 016 |

@@ -11,16 +11,24 @@ from app.schemas.dashboard import (
     ActivityOverview,
     DashboardHealth,
     DashboardOverview,
+    JobsOverview,
     MigrationStatus,
     ProfileOverview,
 )
-from app.services import audit_service, career_profile_service
+from app.services import audit_service, career_profile_service, job_service
 
 RECENT_ACTIVITY_WINDOW = timedelta(days=7)
 
 
 def overview(session: Session) -> DashboardOverview:
-    return DashboardOverview(profile=_profile_overview(session), activity=_activity(session))
+    return DashboardOverview(
+        profile=_profile_overview(session), activity=_activity(session), jobs=_jobs(session)
+    )
+
+
+def _jobs(session: Session) -> JobsOverview:
+    by_status = job_service.count_by_status(session)
+    return JobsOverview(total=sum(by_status.values()), by_status=by_status)
 
 
 def _profile_overview(session: Session) -> ProfileOverview:

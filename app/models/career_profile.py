@@ -6,7 +6,7 @@ from typing import Any
 from sqlalchemy import JSON, CheckConstraint, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.models.base import Base, TimestampMixin, UUIDPk, utc_now
+from app.models.base import Base, TimestampMixin, UUIDPk, enum_check, utc_now
 
 SNAPSHOT_SOURCES = ("manual", "import")
 
@@ -35,11 +35,7 @@ class ProfileSnapshot(Base):
     """An immutable, sanitized copy of the profile, written when that content changes."""
 
     __tablename__ = "profile_snapshots"
-    __table_args__ = (
-        CheckConstraint(
-            "source IN ('" + "', '".join(SNAPSHOT_SOURCES) + "')", name="source_allowed"
-        ),
-    )
+    __table_args__ = (enum_check("source", SNAPSHOT_SOURCES),)
 
     id: Mapped[UUIDPk]
     profile_version: Mapped[int] = mapped_column(unique=True)

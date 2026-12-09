@@ -64,6 +64,11 @@ class FieldValidationError(AppError):
         )
 
 
+class NotFoundError(AppError):
+    def __init__(self, resource: str) -> None:
+        super().__init__("NOT_FOUND", f"{resource} not found.", status_code=404)
+
+
 class RateLimitedError(AppError):
     def __init__(self, retry_after_seconds: int) -> None:
         super().__init__(

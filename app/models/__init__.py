@@ -4,5 +4,17 @@ from app.models.audit import AuditEvent
 from app.models.auth import RevokedToken, User
 from app.models.base import Base
 from app.models.career_profile import CareerProfile, ProfileSnapshot
+from app.models.company import Company
+from app.models.job import Job, JobSource
 
-__all__ = ["AuditEvent", "Base", "CareerProfile", "ProfileSnapshot", "RevokedToken", "User"]
+__all__ = [
+    "AuditEvent",
+    "Base",
+    "CareerProfile",
+    "Company",
+    "Job",
+    "JobSource",
+    "ProfileSnapshot",
+    "RevokedToken",
+    "User",
+]

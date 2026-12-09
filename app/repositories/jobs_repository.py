@@ -1,0 +1,101 @@
+"""Queries for jobs, their sources and companies."""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from sqlalchemy import Select, func, select
+from sqlalchemy.orm import Session, selectinload
+
+from app.models.company import Company
+from app.models.job import Job, JobSource
+
+# Sort keys the API accepts, mapped to columns. Title sorts case-insensitively; jobs without
+# a publication date go last in both directions.
+_SORT_COLUMNS = {
+    "collected_at": Job.collected_at,
+    "published_at": Job.published_at,
+    "title": func.lower(Job.title),
+}
+
+
+@dataclass(frozen=True)
+class JobFilters:
+    q: str | None = None
+    company: str | None = None
+    location: str | None = None
+    status: str | None = None
+
+
+def add(session: Session, row: Company | Job | JobSource) -> None:
+    session.add(row)
+    session.flush()
+
+
+def get_company_by_key(session: Session, name_key: str) -> Company | None:
+    return session.scalar(select(Company).where(Company.name_key == name_key))
+
+
+def get_job(session: Session, job_id: str) -> Job | None:
+    return session.scalar(select(Job).where(Job.id == job_id).options(selectinload(Job.sources)))
+
+
+def get_job_by_fingerprint(session: Session, fingerprint: str) -> Job | None:
+    return session.scalar(select(Job).where(Job.fingerprint == fingerprint))
+
+
+def get_job_by_source_url(session: Session, source_url: str) -> Job | None:
+    """The job any source (manual or collected) saw at this normalised URL."""
+    return session.scalar(
+        select(Job).join(JobSource).where(JobSource.source_url == source_url).limit(1)
+    )
+
+
+def get_source(
+    session: Session, job_id: str, source_name: str, url: str | None
+) -> JobSource | None:
+    url_match = JobSource.source_url.is_(None) if url is None else JobSource.source_url == url
+    return session.scalar(
+        select(JobSource)
+        .where(JobSource.job_id == job_id, JobSource.source_name == source_name, url_match)
+        .limit(1)
+    )
+
+
+def _filtered(filters: JobFilters) -> Select[tuple[Job]]:
+    # icontains(autoescape=True) binds the value and escapes % and _, so user input is literal.
+    query = select(Job).join(Job.company)
+    if filters.q:
+        query = query.where(
+            Job.title.icontains(filters.q, autoescape=True)
+            | Job.description.icontains(filters.q, autoescape=True)
+        )
+    if filters.company:
+        query = query.where(Company.name.icontains(filters.company, autoescape=True))
+    if filters.location:
+        query = query.where(Job.location.icontains(filters.location, autoescape=True))
+    if filters.status:
+        query = query.where(Job.status == filters.status)
+    return query
+
+
+def search_jobs(
+    session: Session, filters: JobFilters, sort: str, offset: int, limit: int
+) -> Sequence[Job]:
+    column = _SORT_COLUMNS[sort.removeprefix("-")]
+    order = column.desc() if sort.startswith("-") else column.asc()
+    query = (
+        _filtered(filters)
+        .order_by(order.nulls_last(), Job.id)  # id breaks ties, so pages never overlap
+        .offset(offset)
+        .limit(limit)
+    )
+    return session.scalars(query).all()
+
+
+def count_jobs(session: Session, filters: JobFilters) -> int:
+    return session.scalar(select(func.count()).select_from(_filtered(filters).subquery())) or 0
+
+
+def count_by_status(session: Session) -> dict[str, int]:
+    rows = session.execute(select(Job.status, func.count()).group_by(Job.status)).all()
+    return {status: count for status, count in rows}

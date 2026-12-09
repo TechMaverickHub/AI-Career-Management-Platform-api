@@ -4,7 +4,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Annotated, Any, ClassVar
 
-from sqlalchemy import DateTime, Dialect, MetaData, String
+from sqlalchemy import CheckConstraint, DateTime, Dialect, MetaData, String
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from sqlalchemy.types import TypeDecorator
 
@@ -57,6 +57,12 @@ def utc_now() -> datetime:
 
 # Primary keys are UUID4 strings generated in Python (SQLite has no UUID type).
 UUIDPk = Annotated[str, mapped_column(String(36), primary_key=True, default=new_id)]
+
+
+def enum_check(column: str, values: tuple[str, ...]) -> CheckConstraint:
+    """A CHECK limiting a VARCHAR column to `values` (SQLite has no enum type)."""
+    allowed = ", ".join(f"'{value}'" for value in values)
+    return CheckConstraint(f"{column} IN ({allowed})", name=f"{column}_allowed")
 
 
 class TimestampMixin:
