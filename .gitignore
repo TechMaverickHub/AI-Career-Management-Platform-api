@@ -221,3 +221,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local application data: the SQLite database holds personal career data
+data/
+*.db
+*.db-wal
+*.db-shm

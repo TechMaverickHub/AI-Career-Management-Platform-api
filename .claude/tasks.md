@@ -7,7 +7,7 @@ are the intended order and get their own task file when they come up.
 | # | Task | Modules | Phase | Status |
 |---|---|---|---|---|
 | 001 | [Project setup: uv, FastAPI skeleton, config, logging, response and error envelopes, health, test harness](tasks/001-project-setup.md) | core, api | P0 | ✅ Done; 12 tests passed; app starts, health + envelopes + JSON logs |
-| 002 | Database: SQLAlchemy 2.0 base, SQLite pragmas, Alembic, session dependency | core, models | P0 | Not started |
+| 002 | [Database: SQLAlchemy 2.0 base, SQLite pragmas, Alembic, session dependency](tasks/002-database-alembic.md) | core, models | P0 | ✅ Done; 20 tests passed; SQLite + Alembic baseline 0001, health checks the database |
 | 003 | Auth: `users`, JWT login/logout/me/change-password, password hashing, user bootstrap CLI | auth, core | P0 | Not started |
 | 004 | Career profile: `career_profiles`, `profile_snapshots`, get/put/import/snapshots | career_profile | P1 | Not started |
 | 005 | Dashboard overview/activity/health and the audit log foundation | dashboard, audit | P1 | Not started |
@@ -27,6 +27,6 @@ are the intended order and get their own task file when they come up.
 | 019 | Naukri update state machine, queue APIs, screenshot verification records | profile_optimizer | P5 | Not started |
 | 020 | Hardening: offline workflows, error recovery, backup, security review | all | P6 | Not started |
 
-Next: write the task 002 plan (database + Alembic). The first delivery is 001–005 (see
+Next: write the task 003 plan (auth). The first delivery is 001–005 (see
 [plan.md](plan.md)).
 Status legend: 📝 plan written, 🔨 in progress, ✅ done (with test count and a one-line result).

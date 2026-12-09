@@ -1,6 +1,10 @@
+from pathlib import Path
+
 from fastapi.testclient import TestClient
 
-from tests.conftest import ALLOWED_ORIGIN
+from app.core.config import Settings
+from app.main import create_app
+from tests.conftest import ALLOWED_ORIGIN, sqlite_url
 
 
 def test_health_is_public_and_uses_the_success_envelope(client: TestClient) -> None:
@@ -9,10 +13,28 @@ def test_health_is_public_and_uses_the_success_envelope(client: TestClient) -> N
     assert response.status_code == 200
     assert response.json() == {
         "success": True,
-        "data": {"status": "ok"},
+        "data": {"status": "ok", "database": "ok"},
         "message": "OK",
         "meta": {},
     }
+
+
+def test_health_is_503_without_internals_when_the_database_is_unreachable(
+    tmp_path: Path,
+) -> None:
+    # A directory is not a database file, so SQLite cannot open it.
+    settings = Settings(_env_file=None, database_url=sqlite_url(tmp_path))
+    client = TestClient(create_app(settings), raise_server_exceptions=False)
+
+    response = client.get("/api/v1/health")
+
+    assert response.status_code == 503
+    assert response.json()["error"] == {
+        "code": "DATABASE_UNAVAILABLE",
+        "message": "The database is unavailable.",
+        "details": [{"field": "database", "message": "unreachable"}],
+    }
+    assert tmp_path.name not in response.text
 
 
 def test_health_is_documented_in_openapi(client: TestClient) -> None:

@@ -3,8 +3,8 @@
 SQLite, managed **only** through SQLAlchemy 2.0 models and Alembic migrations. Raw SQL appears
 only inside migrations (pragmas, indexes, batch rewrites).
 
-> Status: no tables exist yet. Each table lists the task that creates it. Update this file
-> when a migration lands.
+> Status: Alembic is set up with the empty baseline `0001` (task 002); no tables exist yet.
+> Each table lists the task that creates it. Update this file when a migration lands.
 
 ## Conventions
 
@@ -19,7 +19,13 @@ only inside migrations (pragmas, indexes, batch rewrites).
   `RESTRICT` unless stated; children that cannot exist alone cascade.
 - **Connection pragmas:** `foreign_keys=ON`, `journal_mode=WAL`, `busy_timeout`.
 - **Migrations:** `render_as_batch=True`, naming convention for constraints so batch
-  operations can drop them.
+  operations can drop them. Revision ids are sequential (`--rev-id 0002`).
+- **Migrations run with foreign keys off** (`create_db_engine(..., enforce_foreign_keys=False)`):
+  a batch migration drops and recreates a table, and with enforcement on, dropping a parent
+  would cascade-delete child rows. `env.py` runs `PRAGMA foreign_key_check` before committing
+  and fails the migration on any violation.
+- **Timestamps:** `Mapped[datetime]` maps to `UTCDateTime` automatically
+  (`Base.type_annotation_map`); naive datetimes are rejected on write.
 - **Sensitive columns** (`current_salary`, `expected_salary`, recruiter contact fields) are
   never included in sanitized snapshots, AI input or GitHub records.
 

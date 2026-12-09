@@ -158,7 +158,7 @@ An application is recorded, never submitted by the API.
 ## settings and health
 | Method | Path | Notes | Task |
 |---|---|---|---|
-| GET | `health` | public; `data: {status: ok\|degraded}`. Task 002 adds `database: ok\|unreachable` | 001 ✅ |
+| GET | `health` | public; 200 `data: {status: "ok", database: "ok"}` after `SELECT 1`. Database unreachable → 503 `DATABASE_UNAVAILABLE`, details `[{field: "database", message: "unreachable"}]`, cause only in the log | 001 ✅, 002 ✅ |
 | GET | `settings` | Non-secret settings only | 005 |
 | PATCH | `settings` | Update editable settings | 005 |
 | GET | `settings/providers` | LLM provider status; never returns keys | 013 |
@@ -179,6 +179,7 @@ An application is recorded, never submitted by the API.
 | `PROVIDER_UNAVAILABLE` | 503 | LLM provider timeout or failure after retries (planned, task 013) |
 | `PROVIDER_QUOTA_EXCEEDED` | 503 | Free-tier quota used up; never falls back to paid usage (planned, task 013) |
 | `INTEGRATION_ERROR` | 502 | Telegram, GitHub or job source failure (planned, P4) |
+| `DATABASE_UNAVAILABLE` | 503 | The database cannot be reached (health check; task 002) |
 | `DATABASE_ERROR` | 500 | Unexpected database failure (logged with request id) |
 | `INTERNAL_ERROR` | 500 | Anything unhandled (logged with request id) |
 
