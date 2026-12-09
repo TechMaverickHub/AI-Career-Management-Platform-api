@@ -2,7 +2,16 @@
 
 from fastapi import APIRouter
 
-from app.api.v1 import applications, auth, career_profile, dashboard, health, jobs, recruiters
+from app.api.v1 import (
+    applications,
+    auth,
+    career_profile,
+    dashboard,
+    health,
+    jobs,
+    recruiters,
+    skills,
+)
 from app.schemas.common import ErrorEnvelope
 
 API_PREFIX = "/api/v1"
@@ -17,3 +26,4 @@ api_router.include_router(dashboard.router)
 api_router.include_router(jobs.router)
 api_router.include_router(applications.router)
 api_router.include_router(recruiters.router)
+api_router.include_router(skills.router)

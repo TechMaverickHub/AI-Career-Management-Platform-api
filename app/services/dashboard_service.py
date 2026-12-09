@@ -15,8 +15,15 @@ from app.schemas.dashboard import (
     JobsOverview,
     MigrationStatus,
     ProfileOverview,
+    SkillsOverview,
 )
-from app.services import application_service, audit_service, career_profile_service, job_service
+from app.services import (
+    application_service,
+    audit_service,
+    career_profile_service,
+    job_service,
+    skill_service,
+)
 
 RECENT_ACTIVITY_WINDOW = timedelta(days=7)
 
@@ -27,7 +34,13 @@ def overview(session: Session) -> DashboardOverview:
         activity=_activity(session),
         jobs=_jobs(session),
         applications=_applications(session),
+        skills=_skills(session),
     )
+
+
+def _skills(session: Session) -> SkillsOverview:
+    by_status = skill_service.count_by_status(session)
+    return SkillsOverview(total=sum(by_status.values()), verified=by_status["verified"])
 
 
 def _applications(session: Session) -> ApplicationsOverview:

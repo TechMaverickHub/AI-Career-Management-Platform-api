@@ -30,11 +30,17 @@ class ApplicationsOverview(BaseModel):
     follow_ups_due: int
 
 
+class SkillsOverview(BaseModel):
+    total: int
+    verified: int
+
+
 class DashboardOverview(BaseModel):
     profile: ProfileOverview
     activity: ActivityOverview
     jobs: JobsOverview
     applications: ApplicationsOverview
+    skills: SkillsOverview
 
 
 class AuditEventResponse(BaseModel):

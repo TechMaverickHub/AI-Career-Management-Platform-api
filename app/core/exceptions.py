@@ -77,6 +77,18 @@ class ConflictError(AppError):
         super().__init__("CONFLICT", message, status_code=409, details=details)
 
 
+class ApprovalRequiredError(AppError):
+    """A sensitive change was attempted directly; it needs an approval (api-spec error table)."""
+
+    def __init__(self, message: str, field: str, detail: str) -> None:
+        super().__init__(
+            "APPROVAL_REQUIRED",
+            message,
+            status_code=409,
+            details=[ErrorDetail(field=field, message=detail)],
+        )
+
+
 class RateLimitedError(AppError):
     def __init__(self, retry_after_seconds: int) -> None:
         super().__init__(

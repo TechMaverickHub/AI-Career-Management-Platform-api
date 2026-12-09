@@ -5,7 +5,7 @@ only inside migrations (pragmas, indexes, batch rewrites).
 
 > Status: migrations `0001_baseline` (task 002), `0002_auth` (task 003),
 > `0003_career_profile` (task 004), `0004_audit_events` (task 005), `0005_jobs` (task 006)
-> `0006_applications` (task 007) and `0007_recruiters` (task 008). Tables marked ✅
+> `0006_applications` (task 007), `0007_recruiters` (task 008) and `0008_skills` (task 009). Tables marked ✅
 > exist; the rest list the task that will create them. Update this file when a migration lands.
 
 ## Conventions
@@ -104,11 +104,16 @@ only inside migrations (pragmas, indexes, batch rewrites).
   `next_follow_up DATE`, `created_at`. `extracted_actions JSON` and `confirmation_status`
   arrive with the recruiter agent (task 015).
 
-### skills (task 009)
-- **skills**: `id`, `name unique`, `category`,
-  `verification_status (unverified|pending|verified)`, `proficiency`, `last_assessed_at`.
-- **skill_evidence**: `id`, `skill_id FK CASCADE`, `source_type`, `source_reference`,
-  `evidence_description`, `verified_at`.
+### skills (task 009 ✅, migration `0008_skills`)
+- **skills**: `id`, `name VARCHAR(100)`, `name_key` unique (case-folded, whitespace
+  collapsed), `category VARCHAR(50)`, `proficiency` CHECK
+  `beginner|intermediate|advanced|expert`, `verification_status` CHECK
+  `unverified|verified` (default `unverified`; `pending` arrives with a review step),
+  `last_assessed_at` (set on a proficiency change or new evidence), `created_at`,
+  `updated_at`.
+- **skill_evidence**: `id`, `skill_id FK CASCADE` (indexed), `source_type` CHECK
+  `certificate|project|work_experience|assessment|publication|other`,
+  `source_reference VARCHAR(500)`, `evidence_description TEXT`, `verified_at`.
 
 ### learning, interviews, notifications (task 010)
 - **learning_activities**: `id`, `skill_id FK null`, `activity`, `status`, `hours_spent`,

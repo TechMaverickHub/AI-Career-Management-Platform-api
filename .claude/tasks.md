@@ -14,10 +14,10 @@ are the intended order and get their own task file when they come up.
 | 006 | [Jobs and companies: manual JD import, search, details](tasks/006-jobs-companies.md) | jobs | P1 | ✅ Done; 156 tests passed; dedup by URL and content, search, details |
 | 007 | [Applications CRUD](tasks/007-applications.md) | applications | P1 | ✅ Done; 261 tests passed; CRUD, status lifecycle, job status sync |
 | 008 | [Recruiters and interactions](tasks/008-recruiters.md) | recruiters | P1 | ✅ Done; 308 tests passed; recruiters, interaction history, private data kept out of audit |
-| 009 | Skills and skill evidence | skills | P1 | Not started |
+| 009 | [Skills and skill evidence](tasks/009-skills.md) | skills | P1 | ✅ Done; 351 tests passed; skills, evidence, verified skills protected with `APPROVAL_REQUIRED` |
 | 010 | Learning activities, interviews, notifications | learning, interviews, notifications | P1 | Not started |
 | 011 | Deterministic job matching engine and scores | jobs, utils | P2 | Not started |
-| 012 | Profile optimizer: recommendations, approvals, update queue states | profile_optimizer | P2 | Not started |
+| 012 | Profile optimizer: recommendations, approvals, update queue states; the approval path for verified-skill changes, which 009 refuses with `APPROVAL_REQUIRED` | profile_optimizer | P2 | Not started |
 | 013 | LLM provider abstraction, free-tier providers, structured output validation; `GET/PATCH /settings`, `/settings/providers` | integrations/llm | P3 | Not started |
 | 014 | LangGraph core: typed state, orchestrator, approval pauses, agent audit | agents | P3 | Not started |
 | 015 | Specialised agents (profile, matching, resume, skills, learning, recruiter, interview, analytics) | agents | P3 | Not started |
@@ -28,5 +28,6 @@ are the intended order and get their own task file when they come up.
 | 020 | Hardening: offline workflows, error recovery, backup, security review | all | P6 | Not started |
 
 The first delivery (001–005, see [plan.md](plan.md)) is complete: the frontend can start on
-auth, profile and dashboard. Next: task 009 (skills and evidence): plan, then implement.
+auth, profile and dashboard. Next: task 010 (learning, interviews, notifications): plan,
+then implement.
 Status legend: 📝 plan written, 🔨 in progress, ✅ done (with test count and a one-line result).

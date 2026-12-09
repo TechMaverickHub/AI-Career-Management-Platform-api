@@ -51,7 +51,7 @@ revoked). Protected routers depend on `CurrentUser` (`app/core/dependencies.py`)
 ## dashboard
 | Method | Path | Notes | Task |
 |---|---|---|---|
-| GET | `dashboard/overview` | `{profile: {completeness_percent, missing_fields[], latest_snapshot_version, updated_at}, activity: {events_last_7_days, last_login_at}, jobs: {total, by_status: {<every status>: n}}, applications: {total, by_status, follow_ups_due}}` (`jobs` added in 006, `applications` in 007). Read-only: never creates the profile. Completeness counts 6 fields (roles, experience, locations, company types, expected salary, goals). Later tasks add sections (applications, jobs, approvals, notifications); the response only grows | 005 ✅ |
+| GET | `dashboard/overview` | `{profile: {completeness_percent, missing_fields[], latest_snapshot_version, updated_at}, activity: {events_last_7_days, last_login_at}, jobs: {total, by_status: {<every status>: n}}, applications: {total, by_status, follow_ups_due}, skills: {total, verified}}` (`jobs` added in 006, `applications` in 007, `skills` in 009). Read-only: never creates the profile. Completeness counts 6 fields (roles, experience, locations, company types, expected salary, goals). Later tasks add sections (applications, jobs, approvals, notifications); the response only grows | 005 ✅ |
 | GET | `dashboard/activity` | Audit events, newest first, paginated: `[{id, event_type, entity_type, entity_id, summary, metadata, created_at}]`. Event types so far: `auth.login`, `auth.login_failed`, `auth.logout`, `auth.password_changed`, `career_profile.updated`, `career_profile.imported`, `job.imported` (006; new jobs only, not duplicates) | 005 ✅ |
 | GET | `dashboard/health` | `{status: ok\|degraded, database: "ok", migrations: {current, head, up_to_date}, version}`; `degraded` (200) when the database is behind the code's migrations. Provider status is added in task 013 | 005 ✅ |
 
@@ -130,11 +130,11 @@ details, notes or messages.
 ## skills
 | Method | Path | Notes | Task |
 |---|---|---|---|
-| GET | `skills` | List with evidence counts | 009 |
-| POST | `skills` | Add | 009 |
-| PATCH | `skills/{id}` | Update; a change to a verified skill needs approval | 009 |
+| GET | `skills` | Paginated: `[{id, name, category, proficiency, verification_status, evidence_count, last_assessed_at, created_at, updated_at}]`. Filters `q` (name substring; `%`/`_` literal), `category` (exact, case-insensitive), `verification_status`. `sort` one of `name`, `updated_at`, `evidence_count`, `-` for descending, default `name` | 009 ✅ |
+| POST | `skills` | **201**. `name` (≤ 100; unique ignoring case and spacing, else 409 `CONFLICT`), optional `category` (≤ 50), `proficiency` `beginner\|intermediate\|advanced\|expert`. Starts `unverified` | 009 ✅ |
+| PATCH | `skills/{id}` | Partial. On a **verified** skill, a real change to `name` or `proficiency` → **409 `APPROVAL_REQUIRED`** (`details` name the field), nothing changes and `skill.change_blocked` is audited; `category` and unchanged values are fine. `verification_status` is not patchable (422). The approval path arrives with task 012. 404 | 009 ✅ |
 | GET | `skills/gaps` | Market skill gaps | 011 |
-| POST | `skills/{id}/verify` | Submit verification evidence | 009 |
+| POST | `skills/{id}/verify` | **201**. Evidence `{source_type: certificate\|project\|work_experience\|assessment\|publication\|other, source_reference? (≤ 500), evidence_description (1–2,000)}`; marks the skill `verified`. Returns the skill with `evidence[{id, source_type, source_reference, evidence_description, verified_at}]`. More evidence on a verified skill is allowed. 404 | 009 ✅ |
 
 ## learning
 | Method | Path | Notes | Task |
@@ -200,7 +200,7 @@ details, notes or messages.
 | `METHOD_NOT_ALLOWED` | 405 | Route exists but not for this method |
 | `CONFLICT` | 409 | Unique constraint, invalid state transition, or sync conflict |
 | `RATE_LIMITED` | 429 | Sensitive endpoint rate limit; `Retry-After` set |
-| `APPROVAL_REQUIRED` | 409 | A sensitive action was attempted without an approval (planned, P2+) |
+| `APPROVAL_REQUIRED` | 409 | A sensitive action was attempted without an approval. Used from task 009: material changes to a verified skill |
 | `PROVIDER_UNAVAILABLE` | 503 | LLM provider timeout or failure after retries (planned, task 013) |
 | `PROVIDER_QUOTA_EXCEEDED` | 503 | Free-tier quota used up; never falls back to paid usage (planned, task 013) |
 | `INTEGRATION_ERROR` | 502 | Telegram, GitHub or job source failure (planned, P4) |
