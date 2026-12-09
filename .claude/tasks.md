@@ -10,7 +10,7 @@ are the intended order and get their own task file when they come up.
 | 002 | [Database: SQLAlchemy 2.0 base, SQLite pragmas, Alembic, session dependency](tasks/002-database-alembic.md) | core, models | P0 | ✅ Done; 20 tests passed; SQLite + Alembic baseline 0001, health checks the database |
 | 003 | [Auth: `users`, JWT login/logout/me/change-password, password hashing, user bootstrap CLI](tasks/003-auth.md) | auth, core | P0 | ✅ Done; 52 tests passed; JWT login with revocation, rate limit, CLI user |
 | 004 | [Career profile: `career_profiles`, `profile_snapshots`, get/put/import/snapshots](tasks/004-career-profile.md) | career_profile | P1 | ✅ Done; 86 tests passed; profile API, sanitized snapshots, pagination |
-| 005 | Dashboard overview/activity/health and the audit log foundation | dashboard, audit | P1 | Not started |
+| 005 | [Dashboard overview/activity/health and the audit log foundation](tasks/005-dashboard-audit.md) | dashboard, audit | P1 | ✅ Done; 100 tests passed; audit events, dashboard overview/activity/health |
 | 006 | Jobs and companies: manual JD import, search, details | jobs | P1 | Not started |
 | 007 | Applications CRUD | applications | P1 | Not started |
 | 008 | Recruiters and interactions | recruiters | P1 | Not started |
@@ -18,7 +18,7 @@ are the intended order and get their own task file when they come up.
 | 010 | Learning activities, interviews, notifications | learning, interviews, notifications | P1 | Not started |
 | 011 | Deterministic job matching engine and scores | jobs, utils | P2 | Not started |
 | 012 | Profile optimizer: recommendations, approvals, update queue states | profile_optimizer | P2 | Not started |
-| 013 | LLM provider abstraction, free-tier providers, structured output validation | integrations/llm | P3 | Not started |
+| 013 | LLM provider abstraction, free-tier providers, structured output validation; `GET/PATCH /settings`, `/settings/providers` | integrations/llm | P3 | Not started |
 | 014 | LangGraph core: typed state, orchestrator, approval pauses, agent audit | agents | P3 | Not started |
 | 015 | Specialised agents (profile, matching, resume, skills, learning, recruiter, interview, analytics) | agents | P3 | Not started |
 | 016 | Job source adapters, deduplication, archiving | integrations/jobs | P4 | Not started |
@@ -27,6 +27,7 @@ are the intended order and get their own task file when they come up.
 | 019 | Naukri update state machine, queue APIs, screenshot verification records | profile_optimizer | P5 | Not started |
 | 020 | Hardening: offline workflows, error recovery, backup, security review | all | P6 | Not started |
 
-Next: task 005 (dashboard + audit log): plan, then implement. It completes the first delivery. The first delivery is 001–005 (see
+The first delivery (001–005) is complete: the frontend can start on auth, profile and
+dashboard. Next: task 006 (jobs and companies): plan, then implement. The first delivery is 001–005 (see
 [plan.md](plan.md)).
 Status legend: 📝 plan written, 🔨 in progress, ✅ done (with test count and a one-line result).

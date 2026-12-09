@@ -1,0 +1,56 @@
+"""Read-only figures for the dashboard, assembled from the modules that own them."""
+
+from datetime import timedelta
+
+from sqlalchemy.orm import Session
+
+from app import __version__
+from app.core import migrations
+from app.models.base import utc_now
+from app.schemas.dashboard import (
+    ActivityOverview,
+    DashboardHealth,
+    DashboardOverview,
+    MigrationStatus,
+    ProfileOverview,
+)
+from app.services import audit_service, career_profile_service
+
+RECENT_ACTIVITY_WINDOW = timedelta(days=7)
+
+
+def overview(session: Session) -> DashboardOverview:
+    return DashboardOverview(profile=_profile_overview(session), activity=_activity(session))
+
+
+def _profile_overview(session: Session) -> ProfileOverview:
+    profile = career_profile_service.find_profile(session)
+    missing = career_profile_service.missing_fields(profile)
+    total = len(career_profile_service.COMPLETENESS_FIELDS)
+    return ProfileOverview(
+        completeness_percent=round(100 * (total - len(missing)) / total),
+        missing_fields=missing,
+        latest_snapshot_version=career_profile_service.latest_snapshot_version(session),
+        updated_at=profile.updated_at if profile else None,
+    )
+
+
+def _activity(session: Session) -> ActivityOverview:
+    since = utc_now() - RECENT_ACTIVITY_WINDOW
+    return ActivityOverview(
+        events_last_7_days=audit_service.count_events_since(session, since),
+        last_login_at=audit_service.last_event_at(session, "auth.login"),
+    )
+
+
+def health(session: Session) -> DashboardHealth:
+    """Detailed health for the signed-in user. Degraded, not failing, when migrations lag:
+    the point of this endpoint is to show the state."""
+    current, head = migrations.current_revision(session), migrations.head_revision()
+    up_to_date = current == head
+    return DashboardHealth(
+        status="ok" if up_to_date else "degraded",
+        database="ok",
+        migrations=MigrationStatus(current=current, head=head, up_to_date=up_to_date),
+        version=__version__,
+    )

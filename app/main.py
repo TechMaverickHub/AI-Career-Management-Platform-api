@@ -10,6 +10,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app import __version__
 from app.api.router import API_PREFIX, api_router
 from app.core.config import Settings, get_settings
 from app.core.database import create_db_engine, create_session_factory
@@ -30,7 +31,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(
         title="AI Career Management Platform API",
-        version="0.1.0",
+        version=__version__,
         description="Local backend for a personal career management platform.",
         lifespan=lifespan,
     )

@@ -3,8 +3,8 @@
 SQLite, managed **only** through SQLAlchemy 2.0 models and Alembic migrations. Raw SQL appears
 only inside migrations (pragmas, indexes, batch rewrites).
 
-> Status: migrations `0001_baseline` (task 002), `0002_auth` (task 003) and
-> `0003_career_profile` (task 004). Tables marked ✅
+> Status: migrations `0001_baseline` (task 002), `0002_auth` (task 003),
+> `0003_career_profile` (task 004) and `0004_audit_events` (task 005). Tables marked ✅
 > exist; the rest list the task that will create them. Update this file when a migration lands.
 
 ## Conventions
@@ -53,8 +53,11 @@ only inside migrations (pragmas, indexes, batch rewrites).
   `captured_at`. Written only when the sanitized content differs from the latest snapshot.
 
 ### audit (task 005, extended in 014)
-- **audit_events**: `id`, `event_type`, `entity_type`, `entity_id`, `summary` (sanitized),
-  `metadata JSON`, `created_at`. Feeds `dashboard/activity`.
+- **audit_events** (✅ migration `0004_audit_events`): `id`, `event_type VARCHAR(64)`,
+  `entity_type`, `entity_id` (internal UUID), `summary VARCHAR(300)` (a fixed sentence from
+  code), `metadata JSON` (ids, versions, sources only; ORM attribute `event_metadata`),
+  `created_at` (indexed). Written in the same transaction as the change it describes.
+  Feeds `dashboard/activity` and the overview.
 
 ### jobs (tasks 006, 011)
 - **companies**: `id`, `name unique`, `website`, `industry`,

@@ -19,6 +19,7 @@ from app.core.security import (
 from app.models.auth import User
 from app.models.base import utc_now
 from app.repositories import auth_repository
+from app.services import audit_service
 
 LOGIN_MAX_FAILURES = 5
 LOGIN_WINDOW_SECONDS = 300
@@ -69,8 +70,15 @@ def login(
         spend_password_check_time(password)
     if user is None or not verify_password(password, user.password_hash):
         limiter.record_failure(key)
+        # No username in the event: a mistyped password can land in the username field.
+        audit_service.record_event(session, "auth.login_failed", "Failed login attempt.")
+        session.commit()  # nothing else to commit with: the request ends in an error
         raise InvalidCredentialsError()
     limiter.reset(key)
+    audit_service.record_event(
+        session, "auth.login", "Logged in.", entity_type="user", entity_id=user.id
+    )
+    session.commit()
     return create_access_token(user.id, user.token_version, settings)
 
 
@@ -89,6 +97,9 @@ def logout(session: Session, auth: AuthContext) -> None:
     auth_repository.add_revoked_token(session, auth.claims.jti, auth.claims.expires_at)
     # Revoked tokens are only needed until they expire; purging here keeps the table small.
     auth_repository.delete_expired_revoked_tokens(session, utc_now())
+    audit_service.record_event(
+        session, "auth.logout", "Logged out.", entity_type="user", entity_id=auth.user.id
+    )
     session.commit()
 
 
@@ -101,4 +112,11 @@ def change_password(
         raise FieldValidationError("body.new_password", "must differ from the current password")
     auth.user.password_hash = hash_password(new_password)
     auth.user.token_version += 1
+    audit_service.record_event(
+        session,
+        "auth.password_changed",
+        "Password changed; all sessions were signed out.",
+        entity_type="user",
+        entity_id=auth.user.id,
+    )
     session.commit()

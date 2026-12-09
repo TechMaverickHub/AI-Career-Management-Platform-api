@@ -64,6 +64,10 @@ Guardrails:
 - No secrets in code; read them from settings. `.env.example` lists every variable with a dummy
   value. Never log passwords, tokens, contact details, full prompts or resume text.
 - Sanitize before any text leaves the machine, through `app/utils/sanitization.py` only.
+- Record significant actions with `audit_service.record_event` in the same transaction as
+  the change. Event type `<module>.<past-tense verb>`; `summary` is a fixed sentence written in
+  code; `metadata` holds only ids, versions and sources. Never user text, usernames,
+  salaries, contact details or secrets.
 - Sensitive career actions create drafts that need an approval record. Never perform them
   directly from an agent or an endpoint.
 - Rate limit login and other sensitive endpoints.

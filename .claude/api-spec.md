@@ -51,9 +51,9 @@ revoked). Protected routers depend on `CurrentUser` (`app/core/dependencies.py`)
 ## dashboard
 | Method | Path | Notes | Task |
 |---|---|---|---|
-| GET | `dashboard/overview` | Counts and headline metrics: profile completeness, applications by status, jobs and recommendations, pending approvals, unread notifications | 005 |
-| GET | `dashboard/activity` | Recent activity from the audit log, paginated | 005 |
-| GET | `dashboard/health` | Application health: database, migrations, provider status | 005 |
+| GET | `dashboard/overview` | `{profile: {completeness_percent, missing_fields[], latest_snapshot_version, updated_at}, activity: {events_last_7_days, last_login_at}}`. Read-only: never creates the profile. Completeness counts 6 fields (roles, experience, locations, company types, expected salary, goals). Later tasks add sections (applications, jobs, approvals, notifications); the response only grows | 005 ✅ |
+| GET | `dashboard/activity` | Audit events, newest first, paginated: `[{id, event_type, entity_type, entity_id, summary, metadata, created_at}]`. Event types so far: `auth.login`, `auth.login_failed`, `auth.logout`, `auth.password_changed`, `career_profile.updated`, `career_profile.imported` | 005 ✅ |
+| GET | `dashboard/health` | `{status: ok\|degraded, database: "ok", migrations: {current, head, up_to_date}, version}`; `degraded` (200) when the database is behind the code's migrations. Provider status is added in task 013 | 005 ✅ |
 
 ## career-profile
 | Method | Path | Notes | Task |
@@ -162,8 +162,8 @@ An application is recorded, never submitted by the API.
 | Method | Path | Notes | Task |
 |---|---|---|---|
 | GET | `health` | public; 200 `data: {status: "ok", database: "ok"}` after `SELECT 1`. Database unreachable → 503 `DATABASE_UNAVAILABLE`, details `[{field: "database", message: "unreachable"}]`, cause only in the log | 001 ✅, 002 ✅ |
-| GET | `settings` | Non-secret settings only | 005 |
-| PATCH | `settings` | Update editable settings | 005 |
+| GET | `settings` | Non-secret settings only (moved from 005: nothing is user-editable yet) | 013 |
+| PATCH | `settings` | Update editable settings (moved from 005) | 013 |
 | GET | `settings/providers` | LLM provider status; never returns keys | 013 |
 
 ## Error codes
