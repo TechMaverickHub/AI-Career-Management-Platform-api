@@ -5,7 +5,8 @@ only inside migrations (pragmas, indexes, batch rewrites).
 
 > Status: migrations `0001_baseline` (task 002), `0002_auth` (task 003),
 > `0003_career_profile` (task 004), `0004_audit_events` (task 005), `0005_jobs` (task 006)
-> `0006_applications` (task 007), `0007_recruiters` (task 008) and `0008_skills` (task 009). Tables marked ✅
+> `0006_applications` (task 007), `0007_recruiters` (task 008), `0008_skills` (task 009) and
+> `0009_learning_activities` (task 010a). Tables marked ✅
 > exist; the rest list the task that will create them. Update this file when a migration lands.
 
 ## Conventions
@@ -115,9 +116,13 @@ only inside migrations (pragmas, indexes, batch rewrites).
   `certificate|project|work_experience|assessment|publication|other`,
   `source_reference VARCHAR(500)`, `evidence_description TEXT`, `verified_at`.
 
-### learning, interviews, notifications (task 010)
-- **learning_activities**: `id`, `skill_id FK null`, `activity`, `status`, `hours_spent`,
-  `evidence`, `completed_at`.
+### learning (task 010a ✅, migration `0009_learning_activities`)
+- **learning_activities**: `id`, `skill_id FK` (nullable, indexed, `ON DELETE SET NULL`),
+  `activity VARCHAR(200)`, `status` CHECK `planned|in_progress|completed|dropped` (default
+  `planned`), `hours_spent REAL` (default 0, CHECK ≥ 0), `evidence TEXT`, `completed_at`
+  (CHECK: set exactly when status is `completed`), `created_at`, `updated_at`.
+
+### interviews, notifications (tasks 010b, 010c)
 - **interviews**: `id`, `application_id FK`, `round`, `scheduled_at`, `interview_type`,
   `feedback`, `strengths JSON`, `weaknesses JSON`, `next_actions JSON`.
 - **notifications**: `id`, `notification_type`, `title`, `message`, `priority`,

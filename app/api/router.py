@@ -9,6 +9,7 @@ from app.api.v1 import (
     dashboard,
     health,
     jobs,
+    learning,
     recruiters,
     skills,
 )
@@ -27,3 +28,4 @@ api_router.include_router(jobs.router)
 api_router.include_router(applications.router)
 api_router.include_router(recruiters.router)
 api_router.include_router(skills.router)
+api_router.include_router(learning.router)

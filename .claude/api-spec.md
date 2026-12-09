@@ -51,7 +51,7 @@ revoked). Protected routers depend on `CurrentUser` (`app/core/dependencies.py`)
 ## dashboard
 | Method | Path | Notes | Task |
 |---|---|---|---|
-| GET | `dashboard/overview` | `{profile: {completeness_percent, missing_fields[], latest_snapshot_version, updated_at}, activity: {events_last_7_days, last_login_at}, jobs: {total, by_status: {<every status>: n}}, applications: {total, by_status, follow_ups_due}, skills: {total, verified}}` (`jobs` added in 006, `applications` in 007, `skills` in 009). Read-only: never creates the profile. Completeness counts 6 fields (roles, experience, locations, company types, expected salary, goals). Later tasks add sections (applications, jobs, approvals, notifications); the response only grows | 005 ✅ |
+| GET | `dashboard/overview` | `{profile: {completeness_percent, missing_fields[], latest_snapshot_version, updated_at}, activity: {events_last_7_days, last_login_at}, jobs: {total, by_status: {<every status>: n}}, applications: {total, by_status, follow_ups_due}, skills: {total, verified}, learning: {by_status, hours_total}}` (`jobs` added in 006, `applications` in 007, `skills` in 009, `learning` in 010a). Read-only: never creates the profile. Completeness counts 6 fields (roles, experience, locations, company types, expected salary, goals). Later tasks add sections (applications, jobs, approvals, notifications); the response only grows | 005 ✅ |
 | GET | `dashboard/activity` | Audit events, newest first, paginated: `[{id, event_type, entity_type, entity_id, summary, metadata, created_at}]`. Event types so far: `auth.login`, `auth.login_failed`, `auth.logout`, `auth.password_changed`, `career_profile.updated`, `career_profile.imported`, `job.imported` (006; new jobs only, not duplicates) | 005 ✅ |
 | GET | `dashboard/health` | `{status: ok\|degraded, database: "ok", migrations: {current, head, up_to_date}, version}`; `degraded` (200) when the database is behind the code's migrations. Provider status is added in task 013 | 005 ✅ |
 
@@ -139,11 +139,14 @@ details, notes or messages.
 ## learning
 | Method | Path | Notes | Task |
 |---|---|---|---|
-| GET | `learning/roadmap` | Current roadmap | 010 |
+| GET | `learning/roadmap` | Current (generated) roadmap; moved from 010 to sit with generation | 015 |
 | POST | `learning/roadmap/generate` | Generate a roadmap | 015 |
-| GET | `learning/activities` | List | 010 |
-| POST | `learning/activities` | Add | 010 |
-| PATCH | `learning/activities/{id}` | Update progress | 010 |
+| GET | `learning/activities` | Paginated: `[{id, activity, skill {id, name, verification_status} \| null, status, hours_spent, evidence, completed_at, created_at, updated_at}]`. Filters `status`, `skill_id`. `sort` one of `updated_at`, `activity`, `hours_spent`, `completed_at`, `-` for descending, default `-updated_at`; nulls last | 010a ✅ |
+| POST | `learning/activities` | **201**. `activity` (1–200), optional `skill_id` (404 if unknown), `status` `planned\|in_progress\|completed\|dropped` (default `planned`), `hours_spent` (0–10,000, one decimal; default 0), `evidence` (≤ 2,000), `completed_at` (only with `completed`; offset required; not in the future; default now) | 010a ✅ |
+| PATCH | `learning/activities/{id}` | Partial progress update; `hours_spent` is the new total. Status moves freely; `completed_at` is set on entering `completed` (now unless given), kept on re-sends, cleared on leaving it. `activity`, `status`, `hours_spent`, `completed_at` cannot be null. 404 | 010a ✅ |
+
+Audit events: `learning.activity_added`, `learning.status_changed` (`{from, to}`),
+`learning.activity_updated` (`{fields}`); titles and evidence are never recorded.
 
 ## interviews
 | Method | Path | Notes | Task |

@@ -32,14 +32,14 @@ TextList = Annotated[
 Salary = Annotated[int, Field(ge=0, le=MAX_SALARY)]
 
 
-def _one_decimal_place(value: float) -> float:
+def one_decimal_place(value: float) -> float:
     # Not Field(multiple_of=0.1): float remainders make 6.3 % 0.1 non-zero.
     if round(value, 1) != value:
         raise ValueError("must have at most one decimal place")
     return value
 
 
-ExperienceYears = Annotated[float, Field(ge=0, le=60), AfterValidator(_one_decimal_place)]
+ExperienceYears = Annotated[float, Field(ge=0, le=60), AfterValidator(one_decimal_place)]
 
 
 class CareerProfileInput(BaseModel):

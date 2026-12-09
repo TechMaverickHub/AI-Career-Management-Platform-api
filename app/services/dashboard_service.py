@@ -13,6 +13,7 @@ from app.schemas.dashboard import (
     DashboardHealth,
     DashboardOverview,
     JobsOverview,
+    LearningOverview,
     MigrationStatus,
     ProfileOverview,
     SkillsOverview,
@@ -22,6 +23,7 @@ from app.services import (
     audit_service,
     career_profile_service,
     job_service,
+    learning_service,
     skill_service,
 )
 
@@ -35,6 +37,10 @@ def overview(session: Session) -> DashboardOverview:
         jobs=_jobs(session),
         applications=_applications(session),
         skills=_skills(session),
+        learning=LearningOverview(
+            by_status=learning_service.count_by_status(session),
+            hours_total=learning_service.total_hours(session),
+        ),
     )
 
 

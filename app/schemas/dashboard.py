@@ -35,12 +35,18 @@ class SkillsOverview(BaseModel):
     verified: int
 
 
+class LearningOverview(BaseModel):
+    by_status: dict[str, int]
+    hours_total: float
+
+
 class DashboardOverview(BaseModel):
     profile: ProfileOverview
     activity: ActivityOverview
     jobs: JobsOverview
     applications: ApplicationsOverview
     skills: SkillsOverview
+    learning: LearningOverview
 
 
 class AuditEventResponse(BaseModel):

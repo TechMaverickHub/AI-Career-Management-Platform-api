@@ -9,7 +9,7 @@ integrations.** Agentic behaviour comes after the deterministic parts are shown 
 P0 Foundation          001 setup → 002 database + Alembic → 003 auth
 P1 Core APIs           004 career profile → 005 dashboard + audit log   <- FIRST DELIVERABLE
                        006 jobs + companies → 007 applications → 008 recruiters → 009 skills + evidence
-                       010 learning + interviews + notifications
+                       010a learning → 010b interviews → 010c notifications
 P2 Career intelligence 011 job matching engine → 012 profile optimizer (rules + approval states)
 P3 AI                  013 LLM provider abstraction → 014 LangGraph core + audit → 015 specialised agents
 P4 Integrations        016 job source adapters → 017 Telegram → 018 GitHub sync
