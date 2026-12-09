@@ -16,7 +16,7 @@ are the intended order and get their own task file when they come up.
 | 008 | [Recruiters and interactions](tasks/008-recruiters.md) | recruiters | P1 | ✅ Done; 308 tests passed; recruiters, interaction history, private data kept out of audit |
 | 009 | [Skills and skill evidence](tasks/009-skills.md) | skills | P1 | ✅ Done; 351 tests passed; skills, evidence, verified skills protected with `APPROVAL_REQUIRED` |
 | 010a | [Learning activities](tasks/010a-learning-activities.md) (split from 010: one feature per task) | learning | P1 | ✅ Done; 388 tests passed; activities with progress, completion in step with status |
-| 010b | Interviews | interviews | P1 | Not started |
+| 010b | [Interviews](tasks/010b-interviews.md) | interviews | P1 | ✅ Done; 425 tests passed; interviews per application, one per round, cascade with the application |
 | 010c | Notifications (in-app) | notifications | P1 | Not started |
 | 011 | Deterministic job matching engine and scores | jobs, utils | P2 | Not started |
 | 012 | Profile optimizer: recommendations, approvals, update queue states; the approval path for verified-skill changes, which 009 refuses with `APPROVAL_REQUIRED` | profile_optimizer | P2 | Not started |
@@ -30,5 +30,5 @@ are the intended order and get their own task file when they come up.
 | 020 | Hardening: offline workflows, error recovery, backup, security review | all | P6 | Not started |
 
 The first delivery (001–005, see [plan.md](plan.md)) is complete: the frontend can start on
-auth, profile and dashboard. Next: task 010b (interviews): plan, then implement.
+auth, profile and dashboard. Next: task 010c (notifications): plan, then implement.
 Status legend: 📝 plan written, 🔨 in progress, ✅ done (with test count and a one-line result).

@@ -5,8 +5,8 @@ only inside migrations (pragmas, indexes, batch rewrites).
 
 > Status: migrations `0001_baseline` (task 002), `0002_auth` (task 003),
 > `0003_career_profile` (task 004), `0004_audit_events` (task 005), `0005_jobs` (task 006)
-> `0006_applications` (task 007), `0007_recruiters` (task 008), `0008_skills` (task 009) and
-> `0009_learning_activities` (task 010a). Tables marked ✅
+> `0006_applications` (task 007), `0007_recruiters` (task 008), `0008_skills` (task 009),
+> `0009_learning_activities` (task 010a) and `0010_interviews` (task 010b). Tables marked ✅
 > exist; the rest list the task that will create them. Update this file when a migration lands.
 
 ## Conventions
@@ -122,9 +122,15 @@ only inside migrations (pragmas, indexes, batch rewrites).
   `planned`), `hours_spent REAL` (default 0, CHECK ≥ 0), `evidence TEXT`, `completed_at`
   (CHECK: set exactly when status is `completed`), `created_at`, `updated_at`.
 
-### interviews, notifications (tasks 010b, 010c)
-- **interviews**: `id`, `application_id FK`, `round`, `scheduled_at`, `interview_type`,
-  `feedback`, `strengths JSON`, `weaknesses JSON`, `next_actions JSON`.
+### interviews (task 010b ✅, migration `0010_interviews`)
+- **interviews**: `id`, `application_id FK` (required, indexed, `ON DELETE CASCADE`: an
+  application's interviews go with it), `round INT` (CHECK 1–20; UNIQUE with
+  `application_id`), `interview_type` CHECK
+  `phone_screen|technical|system_design|behavioral|hr|managerial|take_home|other`,
+  `scheduled_at` (nullable, indexed), `feedback TEXT`, `strengths JSON`, `weaknesses JSON`,
+  `next_actions JSON` (lists of strings, default `[]`), `created_at`, `updated_at`.
+
+### notifications (task 010c)
 - **notifications**: `id`, `notification_type`, `title`, `message`, `priority`,
   `channel (in_app|telegram)`, `read_at`, `created_at`. Idempotency key unique per
   scheduled notification.

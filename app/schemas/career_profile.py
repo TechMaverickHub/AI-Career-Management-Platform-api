@@ -10,7 +10,7 @@ MAX_ITEM_LENGTH = 100
 MAX_SALARY = 100_000_000  # ₹10 crore a year; anything above is a typo
 
 
-def _normalise_list(items: list[str]) -> list[str]:
+def normalise_list(items: list[str]) -> list[str]:
     """Trim, reject blanks, drop case-insensitive duplicates keeping the first spelling."""
     seen: set[str] = set()
     result: list[str] = []
@@ -27,7 +27,7 @@ def _normalise_list(items: list[str]) -> list[str]:
 TextList = Annotated[
     list[Annotated[str, Field(max_length=MAX_ITEM_LENGTH)]],
     Field(max_length=MAX_LIST_ITEMS),
-    AfterValidator(_normalise_list),
+    AfterValidator(normalise_list),
 ]
 Salary = Annotated[int, Field(ge=0, le=MAX_SALARY)]
 

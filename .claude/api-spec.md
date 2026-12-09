@@ -51,7 +51,7 @@ revoked). Protected routers depend on `CurrentUser` (`app/core/dependencies.py`)
 ## dashboard
 | Method | Path | Notes | Task |
 |---|---|---|---|
-| GET | `dashboard/overview` | `{profile: {completeness_percent, missing_fields[], latest_snapshot_version, updated_at}, activity: {events_last_7_days, last_login_at}, jobs: {total, by_status: {<every status>: n}}, applications: {total, by_status, follow_ups_due}, skills: {total, verified}, learning: {by_status, hours_total}}` (`jobs` added in 006, `applications` in 007, `skills` in 009, `learning` in 010a). Read-only: never creates the profile. Completeness counts 6 fields (roles, experience, locations, company types, expected salary, goals). Later tasks add sections (applications, jobs, approvals, notifications); the response only grows | 005 ✅ |
+| GET | `dashboard/overview` | `{profile: {completeness_percent, missing_fields[], latest_snapshot_version, updated_at}, activity: {events_last_7_days, last_login_at}, jobs: {total, by_status: {<every status>: n}}, applications: {total, by_status, follow_ups_due}, skills: {total, verified}, learning: {by_status, hours_total}, interviews: {total, upcoming, next_scheduled_at}}` (`jobs` added in 006, `applications` in 007, `skills` in 009, `learning` in 010a, `interviews` in 010b). Read-only: never creates the profile. Completeness counts 6 fields (roles, experience, locations, company types, expected salary, goals). Later tasks add sections (applications, jobs, approvals, notifications); the response only grows | 005 ✅ |
 | GET | `dashboard/activity` | Audit events, newest first, paginated: `[{id, event_type, entity_type, entity_id, summary, metadata, created_at}]`. Event types so far: `auth.login`, `auth.login_failed`, `auth.logout`, `auth.password_changed`, `career_profile.updated`, `career_profile.imported`, `job.imported` (006; new jobs only, not duplicates) | 005 ✅ |
 | GET | `dashboard/health` | `{status: ok\|degraded, database: "ok", migrations: {current, head, up_to_date}, version}`; `degraded` (200) when the database is behind the code's migrations. Provider status is added in task 013 | 005 ✅ |
 
@@ -92,7 +92,7 @@ revoked). Protected routers depend on `CurrentUser` (`app/core/dependencies.py`)
 | POST | `applications` | **201**. Either `job_id` (company from the job; `role` defaults to the job title) or `company_name` + `role` (company matched by name like job import). Optional `status` (default `planned`), `application_date` (not in the future; today if omitted and the status means sent), `next_follow_up`, `resume_version` (≤ 100), `notes` (≤ 5,000). 404 unknown job; 409 `CONFLICT` if the job already has an application | 007 ✅ |
 | GET | `applications/{id}` | `{id, job_id, company {id, name, website, industry}, role, status, allowed_statuses[], application_date, next_follow_up, resume_version, notes, created_at, updated_at}`; 404 | 007 ✅ |
 | PATCH | `applications/{id}` | Partial: only sent fields change; null clears optional fields; `role`/`status` cannot be null; job and company are fixed. A `status` not in `allowed_statuses` → **409 `CONFLICT`** with `details[{field: "body.status", message}]`, and nothing changes | 007 ✅ |
-| DELETE | `applications/{id}` | Hard delete; `data: null`. A linked job in `applied` becomes `active` | 007 ✅ |
+| DELETE | `applications/{id}` | Hard delete; `data: null`. A linked job in `applied` becomes `active`. **Its interviews are deleted with it** (010b) | 007 ✅ |
 
 An application is recorded, never submitted by the API.
 
@@ -151,11 +151,14 @@ Audit events: `learning.activity_added`, `learning.status_changed` (`{from, to}`
 ## interviews
 | Method | Path | Notes | Task |
 |---|---|---|---|
-| GET | `interviews` | List | 010 |
-| POST | `interviews` | Create | 010 |
-| GET | `interviews/{id}` | Details | 010 |
-| PATCH | `interviews/{id}` | Update | 010 |
+| GET | `interviews` | Paginated: `[{id, application {id, role, status, company}, round, interview_type, scheduled_at, feedback, strengths[], weaknesses[], next_actions[], created_at, updated_at}]`. Filters `application_id`, `interview_type`, `upcoming=true` (scheduled now or later). `sort` one of `scheduled_at`, `round`, `updated_at`, `-` for descending, default `scheduled_at` (soonest first); unscheduled last | 010b ✅ |
+| POST | `interviews` | **201**. `application_id` (404 if unknown), `round` 1–20 (unique per application, else 409 `CONFLICT` on `body.round`), `interview_type` `phone_screen\|technical\|system_design\|behavioral\|hr\|managerial\|take_home\|other`, optional `scheduled_at` (offset required), `feedback` (≤ 5,000), `strengths`/`weaknesses`/`next_actions` (≤ 20 items of ≤ 200, trimmed, de-duplicated). The application's status does **not** change | 010b ✅ |
+| GET | `interviews/{id}` | Details, same shape. 404 | 010b ✅ |
+| PATCH | `interviews/{id}` | Partial; the application is fixed. `scheduled_at: null` unschedules; `round`, `interview_type` and the lists cannot be null. Round clash → 409. 404 | 010b ✅ |
 | POST | `interviews/{id}/prepare` | Generate preparation material | 015 |
+
+Audit events: `interview.created` (`{interview_type, round}`), `interview.updated`
+(`{fields}`); feedback and the lists may name interviewers and are never recorded.
 
 ## assistant
 | Method | Path | Notes | Task |

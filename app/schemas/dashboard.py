@@ -40,6 +40,13 @@ class LearningOverview(BaseModel):
     hours_total: float
 
 
+class InterviewsOverview(BaseModel):
+    total: int
+    # Scheduled now or later; unscheduled interviews are not upcoming.
+    upcoming: int
+    next_scheduled_at: datetime | None
+
+
 class DashboardOverview(BaseModel):
     profile: ProfileOverview
     activity: ActivityOverview
@@ -47,6 +54,7 @@ class DashboardOverview(BaseModel):
     applications: ApplicationsOverview
     skills: SkillsOverview
     learning: LearningOverview
+    interviews: InterviewsOverview
 
 
 class AuditEventResponse(BaseModel):

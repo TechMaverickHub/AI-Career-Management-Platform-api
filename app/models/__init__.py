@@ -6,6 +6,7 @@ from app.models.auth import RevokedToken, User
 from app.models.base import Base
 from app.models.career_profile import CareerProfile, ProfileSnapshot
 from app.models.company import Company
+from app.models.interview import Interview
 from app.models.job import Job, JobSource
 from app.models.learning import LearningActivity
 from app.models.recruiter import Recruiter, RecruiterInteraction
@@ -17,6 +18,7 @@ __all__ = [
     "Base",
     "CareerProfile",
     "Company",
+    "Interview",
     "Job",
     "JobSource",
     "LearningActivity",
