@@ -11,13 +11,12 @@ from sqlalchemy.orm import Session
 
 from app.core.exceptions import NotFoundError
 from app.models.base import utc_now
-from app.models.company import Company
 from app.models.job import JOB_STATUSES, MANUAL_SOURCE, Job, JobSource
 from app.repositories import jobs_repository as repository
 from app.repositories.jobs_repository import JobFilters
 from app.schemas.jobs import JobImportInput, JobSearchParams
-from app.services import audit_service
-from app.utils.deduplication import fingerprint, normalise_text, normalise_url
+from app.services import audit_service, company_service
+from app.utils.deduplication import fingerprint, normalise_url
 
 # Fields copied from the import body onto the job as they are.
 _JOB_FIELDS = (
@@ -39,8 +38,9 @@ _JOB_FIELDS = (
 def import_job(session: Session, data: JobImportInput) -> tuple[Job, bool]:
     """Store a manually entered job. Returns (job, duplicate)."""
     source_url = normalise_url(data.job_url) if data.job_url else None
-    company_key = normalise_text(data.company_name)
-    job_fingerprint = fingerprint(company_key, data.title, data.description)
+    job_fingerprint = fingerprint(
+        company_service.company_key(data.company_name), data.title, data.description
+    )
 
     existing = _find_duplicate(session, source_url, job_fingerprint)
     if existing is not None:
@@ -49,7 +49,9 @@ def import_job(session: Session, data: JobImportInput) -> tuple[Job, bool]:
         return existing, True
 
     job = Job(
-        company=_company_for(session, data, company_key),
+        company=company_service.find_or_create(
+            session, data.company_name, data.company_website, data.company_industry
+        ),
         fingerprint=job_fingerprint,
         **{field: getattr(data, field) for field in _JOB_FIELDS},
     )
@@ -86,17 +88,6 @@ def _touch_manual_source(session: Session, job: Job, source_url: str | None) -> 
     source.last_seen_at = utc_now()
 
 
-def _company_for(session: Session, data: JobImportInput, company_key: str) -> Company:
-    """The company with this name key; created if new. Fills missing details, never overwrites."""
-    company = repository.get_company_by_key(session, company_key)
-    if company is None:
-        company = Company(name=data.company_name, name_key=company_key)
-        repository.add(session, company)
-    company.website = company.website or data.company_website
-    company.industry = company.industry or data.company_industry
-    return company
-
-
 def search_jobs(session: Session, params: JobSearchParams) -> tuple[Sequence[Job], int]:
     filters = JobFilters(
         q=params.q, company=params.company, location=params.location, status=params.status
@@ -110,6 +101,17 @@ def get_job(session: Session, job_id: str) -> Job:
     if job is None:
         raise NotFoundError("Job")
     return job
+
+
+def mark_applied(job: Job) -> None:
+    job.status = "applied"
+
+
+def unmark_applied(job: Job) -> None:
+    """Its application was deleted. The status before applying isn't stored; "active"
+    (seen, not applied) is the closest true state."""
+    if job.status == "applied":
+        job.status = "active"
 
 
 def count_by_status(session: Session) -> dict[str, int]:

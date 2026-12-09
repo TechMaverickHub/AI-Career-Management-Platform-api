@@ -26,13 +26,9 @@ class JobFilters:
     status: str | None = None
 
 
-def add(session: Session, row: Company | Job | JobSource) -> None:
+def add(session: Session, row: Job | JobSource) -> None:
     session.add(row)
     session.flush()
-
-
-def get_company_by_key(session: Session, name_key: str) -> Company | None:
-    return session.scalar(select(Company).where(Company.name_key == name_key))
 
 
 def get_job(session: Session, job_id: str) -> Job | None:

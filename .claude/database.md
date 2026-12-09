@@ -4,7 +4,8 @@ SQLite, managed **only** through SQLAlchemy 2.0 models and Alembic migrations. R
 only inside migrations (pragmas, indexes, batch rewrites).
 
 > Status: migrations `0001_baseline` (task 002), `0002_auth` (task 003),
-> `0003_career_profile` (task 004), `0004_audit_events` (task 005) and `0005_jobs` (task 006). Tables marked ✅
+> `0003_career_profile` (task 004), `0004_audit_events` (task 005), `0005_jobs` (task 006)
+> and `0006_applications` (task 007). Tables marked ✅
 > exist; the rest list the task that will create them. Update this file when a migration lands.
 
 ## Conventions
@@ -83,10 +84,14 @@ only inside migrations (pragmas, indexes, batch rewrites).
   `matched_skills JSON`, `missing_skills JSON`, `uncertainty JSON`, `explanation`,
   `scoring_model_version`, `evaluated_at`.
 
-### applications (task 007)
-- **applications**: `id`, `job_id FK null`, `company_id FK`, `role`, `application_date`,
-  `status (planned|applied|screening|interview|offer|rejected|withdrawn)`, `match_score`,
-  `resume_version`, `next_follow_up`, `notes`. Index `(status, next_follow_up)`.
+### applications (task 007 ✅, migration `0006_applications`)
+- **applications**: `id`, `job_id FK` (nullable, **unique**: one application per job),
+  `company_id FK` (indexed), `role VARCHAR(200)`, `status` CHECK
+  `planned|applied|screening|interview|offer|accepted|rejected|withdrawn` (default
+  `planned`; lifecycle in [api-spec.md](api-spec.md)), `application_date DATE`,
+  `next_follow_up DATE`, `resume_version VARCHAR(100)`, `notes TEXT` (local only),
+  `created_at`, `updated_at`. Index `(status, next_follow_up)`. `match_score` arrives with
+  scoring in task 011.
 
 ### recruiters (task 008)
 - **recruiters**: `id`, `name`, `company`, `email`, `phone`, `notes`. Contact fields stay local.

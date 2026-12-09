@@ -69,6 +69,14 @@ class NotFoundError(AppError):
         super().__init__("NOT_FOUND", f"{resource} not found.", status_code=404)
 
 
+class ConflictError(AppError):
+    """The request is valid but clashes with existing data or the current state."""
+
+    def __init__(self, message: str, field: str | None = None, detail: str | None = None) -> None:
+        details = [ErrorDetail(field=field, message=detail)] if detail else None
+        super().__init__("CONFLICT", message, status_code=409, details=details)
+
+
 class RateLimitedError(AppError):
     def __init__(self, retry_after_seconds: int) -> None:
         super().__init__(

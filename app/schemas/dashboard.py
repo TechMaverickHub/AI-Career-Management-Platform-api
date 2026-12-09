@@ -23,10 +23,18 @@ class JobsOverview(BaseModel):
     by_status: dict[str, int]
 
 
+class ApplicationsOverview(BaseModel):
+    total: int
+    by_status: dict[str, int]
+    # Open applications whose next_follow_up is today or earlier.
+    follow_ups_due: int
+
+
 class DashboardOverview(BaseModel):
     profile: ProfileOverview
     activity: ActivityOverview
     jobs: JobsOverview
+    applications: ApplicationsOverview
 
 
 class AuditEventResponse(BaseModel):

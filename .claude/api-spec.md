@@ -51,7 +51,7 @@ revoked). Protected routers depend on `CurrentUser` (`app/core/dependencies.py`)
 ## dashboard
 | Method | Path | Notes | Task |
 |---|---|---|---|
-| GET | `dashboard/overview` | `{profile: {completeness_percent, missing_fields[], latest_snapshot_version, updated_at}, activity: {events_last_7_days, last_login_at}, jobs: {total, by_status: {<every status>: n}}}` (`jobs` added in 006). Read-only: never creates the profile. Completeness counts 6 fields (roles, experience, locations, company types, expected salary, goals). Later tasks add sections (applications, jobs, approvals, notifications); the response only grows | 005 ✅ |
+| GET | `dashboard/overview` | `{profile: {completeness_percent, missing_fields[], latest_snapshot_version, updated_at}, activity: {events_last_7_days, last_login_at}, jobs: {total, by_status: {<every status>: n}}, applications: {total, by_status, follow_ups_due}}` (`jobs` added in 006, `applications` in 007). Read-only: never creates the profile. Completeness counts 6 fields (roles, experience, locations, company types, expected salary, goals). Later tasks add sections (applications, jobs, approvals, notifications); the response only grows | 005 ✅ |
 | GET | `dashboard/activity` | Audit events, newest first, paginated: `[{id, event_type, entity_type, entity_id, summary, metadata, created_at}]`. Event types so far: `auth.login`, `auth.login_failed`, `auth.logout`, `auth.password_changed`, `career_profile.updated`, `career_profile.imported`, `job.imported` (006; new jobs only, not duplicates) | 005 ✅ |
 | GET | `dashboard/health` | `{status: ok\|degraded, database: "ok", migrations: {current, head, up_to_date}, version}`; `degraded` (200) when the database is behind the code's migrations. Provider status is added in task 013 | 005 ✅ |
 
@@ -88,13 +88,31 @@ revoked). Protected routers depend on `CurrentUser` (`app/core/dependencies.py`)
 ## applications
 | Method | Path | Notes | Task |
 |---|---|---|---|
-| GET | `applications` | Filters `status`, `company`; sorting | 007 |
-| POST | `applications` | Create | 007 |
-| GET | `applications/{id}` | Details | 007 |
-| PATCH | `applications/{id}` | Update | 007 |
-| DELETE | `applications/{id}` | Delete | 007 |
+| GET | `applications` | Paginated. Filters `status`, `company` (substring), `follow_up_due=true` (`next_follow_up` ≤ today, open statuses only). `sort` one of `updated_at`, `application_date`, `next_follow_up`, `role`, `-` for descending, default `-updated_at`; nulls last | 007 ✅ |
+| POST | `applications` | **201**. Either `job_id` (company from the job; `role` defaults to the job title) or `company_name` + `role` (company matched by name like job import). Optional `status` (default `planned`), `application_date` (not in the future; today if omitted and the status means sent), `next_follow_up`, `resume_version` (≤ 100), `notes` (≤ 5,000). 404 unknown job; 409 `CONFLICT` if the job already has an application | 007 ✅ |
+| GET | `applications/{id}` | `{id, job_id, company {id, name, website, industry}, role, status, allowed_statuses[], application_date, next_follow_up, resume_version, notes, created_at, updated_at}`; 404 | 007 ✅ |
+| PATCH | `applications/{id}` | Partial: only sent fields change; null clears optional fields; `role`/`status` cannot be null; job and company are fixed. A `status` not in `allowed_statuses` → **409 `CONFLICT`** with `details[{field: "body.status", message}]`, and nothing changes | 007 ✅ |
+| DELETE | `applications/{id}` | Hard delete; `data: null`. A linked job in `applied` becomes `active` | 007 ✅ |
 
 An application is recorded, never submitted by the API.
+
+**Status lifecycle:**
+
+| From | To |
+|---|---|
+| `planned` | `applied`, `withdrawn` |
+| `applied` | `screening`, `interview`, `offer`, `rejected`, `withdrawn` |
+| `screening` | `interview`, `offer`, `rejected`, `withdrawn` |
+| `interview` | `offer`, `rejected`, `withdrawn` |
+| `offer` | `accepted`, `rejected`, `withdrawn` |
+| `accepted`, `rejected`, `withdrawn` | none (final) |
+
+- Setting the current status again is a no-op.
+- "Sent" statuses (all but `planned` and `withdrawn`) default `application_date` to today and
+  move a linked job to `applied`.
+- Audit events: `application.created`, `application.status_changed` (`{from, to}`),
+  `application.updated` (`{fields}`), `application.deleted`. Role and notes are never
+  recorded.
 
 ## recruiters
 | Method | Path | Notes | Task |
