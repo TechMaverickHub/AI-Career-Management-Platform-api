@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.models.company import Company
 from app.models.job import Job, JobSource
+from app.repositories import job_matches_repository
 
 # Sort keys the API accepts, mapped to columns. Title sorts case-insensitively; jobs without
 # a publication date go last in both directions.
@@ -15,6 +16,8 @@ _SORT_COLUMNS = {
     "collected_at": Job.collected_at,
     "published_at": Job.published_at,
     "title": func.lower(Job.title),
+    # Unscored jobs go last, like jobs without a publication date.
+    "match_score": job_matches_repository.latest_overall_score(),
 }
 
 
@@ -24,6 +27,8 @@ class JobFilters:
     company: str | None = None
     location: str | None = None
     status: str | None = None
+    min_score: int | None = None  # on the latest score; unscored jobs are left out
+    statuses: tuple[str, ...] = ()  # any of these; empty means no restriction
 
 
 def add(session: Session, row: Job | JobSource) -> None:
@@ -71,6 +76,10 @@ def _filtered(filters: JobFilters) -> Select[tuple[Job]]:
         query = query.where(Job.location.icontains(filters.location, autoescape=True))
     if filters.status:
         query = query.where(Job.status == filters.status)
+    if filters.statuses:
+        query = query.where(Job.status.in_(filters.statuses))
+    if filters.min_score is not None:
+        query = query.where(job_matches_repository.latest_overall_score() >= filters.min_score)
     return query
 
 

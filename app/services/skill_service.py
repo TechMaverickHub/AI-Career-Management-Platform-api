@@ -88,6 +88,10 @@ def get_skill(session: Session, skill_id: str) -> Skill:
     return skill
 
 
+def all_names(session: Session) -> Sequence[str]:
+    return repository.all_names(session)
+
+
 def evidence_count(session: Session, skill_id: str) -> int:
     return repository.count_evidence(session, skill_id)
 

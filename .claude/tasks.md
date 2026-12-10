@@ -18,11 +18,11 @@ are the intended order and get their own task file when they come up.
 | 010a | [Learning activities](tasks/010a-learning-activities.md) (split from 010: one feature per task) | learning | P1 | ✅ Done; 388 tests passed; activities with progress, completion in step with status |
 | 010b | [Interviews](tasks/010b-interviews.md) | interviews | P1 | ✅ Done; 425 tests passed; interviews per application, one per round, cascade with the application |
 | 010c | [Notifications (in-app)](tasks/010c-notifications.md) | notifications | P1 | ✅ Done; 439 tests passed; in-app notifications, mark read, idempotent reminder job (`send-reminders`) |
-| 011 | Deterministic job matching engine and scores | jobs, utils | P2 | Not started |
+| 011 | [Deterministic job matching engine and scores](tasks/011-job-matching.md) | jobs, utils | P2 | ✅ Done; 517 tests passed; scoring model 1.0, evaluate, recommendations, `min_score` and `match_score` sort |
 | 012 | Profile optimizer: recommendations, approvals, update queue states; the approval path for verified-skill changes, which 009 refuses with `APPROVAL_REQUIRED` | profile_optimizer | P2 | Not started |
 | 013 | LLM provider abstraction, free-tier providers, structured output validation; `GET/PATCH /settings`, `/settings/providers` | integrations/llm | P3 | Not started |
 | 014 | LangGraph core: typed state, orchestrator, approval pauses, agent audit | agents | P3 | Not started |
-| 015 | Specialised agents (profile, matching, resume, skills, learning, recruiter, interview, analytics); `GET/POST learning/roadmap` (moved from 010) | agents | P3 | Not started |
+| 015 | Specialised agents (profile, matching, resume, skills, learning, recruiter, interview, analytics); `GET/POST learning/roadmap` (moved from 010); the match `explanation` (011 leaves it null; the LLM never changes the score) | agents | P3 | Not started |
 | 016 | Job source adapters, deduplication, archiving | integrations/jobs | P4 | Not started |
 | 017 | Telegram adapter with sender verification; delivering notifications must sanitize their text (company and role names, see 010c) | integrations/telegram | P4 | Not started |
 | 018 | GitHub synchronisation, idempotent sync events, conflict resolution | synchronization | P4 | Not started |
@@ -31,6 +31,6 @@ are the intended order and get their own task file when they come up.
 | 021 | [Test suite speed: migrated template database per session, cheap argon2 in tests](tasks/021-test-speed.md) | tests | — | ✅ Done; 261 tests in about 13–19 s (was 52–61 s on the same machine); merged after 010c: 439 tests in 37 s (was 104 s) |
 
 The first delivery (001–005, see [plan.md](plan.md)) is complete: the frontend can start on
-auth, profile and dashboard. Phase P1 (core APIs) is complete with 010c. Next: task 011
-(deterministic job matching): plan, then implement.
+auth, profile and dashboard. Phase P1 (core APIs) is complete with 010c. Next: task 012
+(profile optimizer): plan, then implement.
 Status legend: 📝 plan written, 🔨 in progress, ✅ done (with test count and a one-line result).

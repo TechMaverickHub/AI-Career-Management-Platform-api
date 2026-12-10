@@ -6,9 +6,16 @@ from fastapi import APIRouter, Query, Response, status
 
 from app.core.database import DbSession
 from app.core.dependencies import CurrentUser
-from app.schemas.common import Envelope, error_responses, page_meta, success_response
+from app.schemas.common import (
+    Envelope,
+    Pagination,
+    error_responses,
+    page_meta,
+    success_response,
+)
+from app.schemas.job_matching import MatchScoreResponse
 from app.schemas.jobs import JobDetail, JobImportInput, JobSearchParams, JobSummary
-from app.services import job_service
+from app.services import job_matching_service, job_service
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
 
@@ -51,6 +58,42 @@ def search_jobs(
     )
 
 
-@router.get("/{job_id}", summary="Job details with sources", responses=error_responses(401, 404))
+@router.get(
+    "/recommendations",
+    summary="Recommended jobs",
+    description=(
+        "Open jobs (`new` or `active`) whose latest match score is 60 or more (bands "
+        "`suitable` and `strong`), best first. Only evaluated jobs appear."
+    ),
+    responses=error_responses(401, 422),
+)
+def recommend_jobs(_: CurrentUser, db: DbSession, params: Pagination) -> Envelope[list[JobSummary]]:
+    jobs, total = job_service.recommend_jobs(db, params)
+    return success_response(
+        [JobSummary.model_validate(job) for job in jobs], meta=page_meta(params, total)
+    )
+
+
+@router.get(
+    "/{job_id}",
+    summary="Job details with sources and the latest match score",
+    responses=error_responses(401, 404),
+)
 def get_job(job_id: str, _: CurrentUser, db: DbSession) -> Envelope[JobDetail]:
     return success_response(JobDetail.model_validate(job_service.get_job(db, job_id)))
+
+
+@router.post(
+    "/{job_id}/evaluate",
+    summary="Score the job against the profile and skills",
+    description=(
+        "Deterministic: the same job, profile and skills give the same score under the same "
+        "`scoring_model_version`. Each call stores a new score, and the newest is the job's "
+        "`match_score`. `explanation` stays null until the explanation agent exists."
+    ),
+    status_code=status.HTTP_201_CREATED,
+    responses=error_responses(401, 404),
+)
+def evaluate_job(job_id: str, _: CurrentUser, db: DbSession) -> Envelope[MatchScoreResponse]:
+    score = job_matching_service.evaluate_job(db, job_id)
+    return success_response(MatchScoreResponse.model_validate(score), message="Job evaluated.")

@@ -6,8 +6,8 @@ only inside migrations (pragmas, indexes, batch rewrites).
 > Status: migrations `0001_baseline` (task 002), `0002_auth` (task 003),
 > `0003_career_profile` (task 004), `0004_audit_events` (task 005), `0005_jobs` (task 006)
 > `0006_applications` (task 007), `0007_recruiters` (task 008), `0008_skills` (task 009),
-> `0009_learning_activities` (task 010a), `0010_interviews` (task 010b) and
-> `0011_notifications` (task 010c). Tables marked ✅
+> `0009_learning_activities` (task 010a), `0010_interviews` (task 010b),
+> `0011_notifications` (task 010c) and `0012_job_match_scores` (task 011). Tables marked ✅
 > exist; the rest list the task that will create them. Update this file when a migration lands.
 
 ## Conventions
@@ -62,7 +62,7 @@ only inside migrations (pragmas, indexes, batch rewrites).
   `created_at` (indexed). Written in the same transaction as the change it describes.
   Feeds `dashboard/activity` and the overview.
 
-### jobs (task 006 ✅, migration `0005_jobs`; scores in 011)
+### jobs (task 006 ✅, migration `0005_jobs`; scores: task 011 ✅)
 - **companies**: `id`, `name VARCHAR(200)` (first spelling seen), `name_key` unique
   (case-folded, whitespace collapsed; the match key), `website`, `industry`,
   `credibility_status` CHECK `unknown|verified|suspicious` (default `unknown`),
@@ -81,10 +81,18 @@ only inside migrations (pragmas, indexes, batch rewrites).
   `source_url` (normalised URL, indexed; null for a pasted JD without a link),
   `first_seen_at`, `last_seen_at`. Unique `(source_name, source_url)`. A URL seen by any
   source identifies the job.
-- **job_match_scores**: `id`, `job_id FK CASCADE`, `overall_score`, `technical_fit`,
-  `experience_fit`, `role_relevance`, `location_fit`, `salary_fit`, `company_quality`,
-  `matched_skills JSON`, `missing_skills JSON`, `uncertainty JSON`, `explanation`,
-  `scoring_model_version`, `evaluated_at`.
+- **job_match_scores** (task 011 ✅, migration `0012_job_match_scores`):
+  - `id`, `job_id FK CASCADE` (indexed)
+  - `overall_score` and the six factors `technical_fit`, `experience_fit`, `role_relevance`,
+    `location_fit`, `salary_fit`, `company_quality`: INT, each CHECK 0–100
+  - `is_stretch BOOLEAN`
+  - `matched_skills JSON`, `missing_skills JSON` (skill names)
+  - `uncertainty JSON` (`[{factor, reason}]`)
+  - `explanation TEXT` (null until the explanation agent)
+  - `scoring_model_version VARCHAR(20)`, `evaluated_at` (indexed)
+
+  Each evaluation is a new row; the newest per job is its current score. No salary amount is
+  stored, only `salary_fit`.
 
 ### applications (task 007 ✅, migration `0006_applications`)
 - **applications**: `id`, `job_id FK` (nullable, **unique**: one application per job),
@@ -92,8 +100,9 @@ only inside migrations (pragmas, indexes, batch rewrites).
   `planned|applied|screening|interview|offer|accepted|rejected|withdrawn` (default
   `planned`; lifecycle in [api-spec.md](api-spec.md)), `application_date DATE`,
   `next_follow_up DATE`, `resume_version VARCHAR(100)`, `notes TEXT` (local only),
-  `created_at`, `updated_at`. Index `(status, next_follow_up)`. `match_score` arrives with
-  scoring in task 011.
+  `created_at`, `updated_at`. Index `(status, next_follow_up)`. No `match_score` column: the
+  score belongs to the job (`job_match_scores`). Showing it on applications is a follow-up
+  from task 011.
 
 ### recruiters (task 008 ✅, migration `0007_recruiters`)
 - **recruiters**: `id`, `name VARCHAR(200)`, `company_id FK` (nullable, indexed; the shared

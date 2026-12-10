@@ -9,6 +9,7 @@ from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field
 from app.models.job import EmploymentType, JobStatus, SalaryType
 from app.schemas.career_profile import ExperienceYears, Salary
 from app.schemas.common import PageParams
+from app.schemas.job_matching import MatchScoreResponse
 
 MAX_DESCRIPTION = 50_000
 
@@ -71,7 +72,14 @@ def _check_order[T: (float, int, datetime)](
 
 
 JobSort = Literal[
-    "collected_at", "-collected_at", "published_at", "-published_at", "title", "-title"
+    "collected_at",
+    "-collected_at",
+    "published_at",
+    "-published_at",
+    "title",
+    "-title",
+    "match_score",
+    "-match_score",
 ]
 
 
@@ -82,6 +90,8 @@ class JobSearchParams(PageParams):
     company: Annotated[str, Field(max_length=200)] | None = None
     location: Annotated[str, Field(max_length=200)] | None = None
     status: JobStatus | None = None
+    # On the latest score; unscored jobs are left out when this is given.
+    min_score: Annotated[int, Field(ge=0, le=100)] | None = None
     sort: JobSort = "-collected_at"
 
 
@@ -114,6 +124,7 @@ class JobSummary(BaseModel):
     published_at: datetime | None
     collected_at: datetime
     expires_at: datetime | None
+    match_score: int | None  # the latest overall score; null until evaluated
 
 
 class JobSourceResponse(BaseModel):
@@ -128,5 +139,6 @@ class JobSourceResponse(BaseModel):
 class JobDetail(JobSummary):
     description: str
     sources: list[JobSourceResponse]
+    latest_match: MatchScoreResponse | None
     created_at: datetime
     updated_at: datetime

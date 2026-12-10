@@ -14,9 +14,14 @@ from app.models.base import utc_now
 from app.models.job import JOB_STATUSES, MANUAL_SOURCE, Job, JobSource
 from app.repositories import jobs_repository as repository
 from app.repositories.jobs_repository import JobFilters
+from app.schemas.common import PageParams
 from app.schemas.jobs import JobImportInput, JobSearchParams
 from app.services import audit_service, company_service
 from app.utils.deduplication import fingerprint, normalise_url
+
+# Recommendations: jobs still open to apply to, at the "suitable" band or better.
+OPEN_JOB_STATUSES = ("new", "active")
+RECOMMENDATION_MIN_SCORE = 60
 
 # Fields copied from the import body onto the job as they are.
 _JOB_FIELDS = (
@@ -90,9 +95,21 @@ def _touch_manual_source(session: Session, job: Job, source_url: str | None) -> 
 
 def search_jobs(session: Session, params: JobSearchParams) -> tuple[Sequence[Job], int]:
     filters = JobFilters(
-        q=params.q, company=params.company, location=params.location, status=params.status
+        q=params.q,
+        company=params.company,
+        location=params.location,
+        status=params.status,
+        min_score=params.min_score,
     )
     jobs = repository.search_jobs(session, filters, params.sort, params.offset, params.page_size)
+    return jobs, repository.count_jobs(session, filters)
+
+
+def recommend_jobs(session: Session, params: PageParams) -> tuple[Sequence[Job], int]:
+    """Open jobs scoring at least "suitable", best first. Deterministic: scores only."""
+    filters = JobFilters(min_score=RECOMMENDATION_MIN_SCORE, statuses=OPEN_JOB_STATUSES)
+    sort = "-match_score"
+    jobs = repository.search_jobs(session, filters, sort, params.offset, params.page_size)
     return jobs, repository.count_jobs(session, filters)
 
 

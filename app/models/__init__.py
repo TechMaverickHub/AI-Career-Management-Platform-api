@@ -8,6 +8,7 @@ from app.models.career_profile import CareerProfile, ProfileSnapshot
 from app.models.company import Company
 from app.models.interview import Interview
 from app.models.job import Job, JobSource
+from app.models.job_match import JobMatchScore
 from app.models.learning import LearningActivity
 from app.models.notification import Notification
 from app.models.recruiter import Recruiter, RecruiterInteraction
@@ -21,6 +22,7 @@ __all__ = [
     "Company",
     "Interview",
     "Job",
+    "JobMatchScore",
     "JobSource",
     "LearningActivity",
     "Notification",

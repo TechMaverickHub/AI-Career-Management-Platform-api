@@ -8,6 +8,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, TimestampMixin, UUIDPk, enum_check, utc_now
 from app.models.company import Company
+from app.models.job_match import JobMatchScore
 
 # One definition each: the Literal types the API validates, and the CHECK constraints below.
 JobStatus = Literal["new", "active", "applied", "archived", "expired", "manual_review"]
@@ -59,6 +60,24 @@ class Job(TimestampMixin, Base):
     sources: Mapped[list["JobSource"]] = relationship(
         back_populates="job", cascade="all, delete-orphan", order_by="JobSource.first_seen_at"
     )
+    # Newest first: the first entry is the job's current score. Rows are only ever added.
+    # Scores go with their job: delete-orphan so a loaded score is deleted, never orphaned
+    # with a null job_id; passive_deletes leaves unloaded ones to the FK's ON DELETE CASCADE.
+    match_scores: Mapped[list[JobMatchScore]] = relationship(
+        lazy="selectin",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        order_by=(JobMatchScore.evaluated_at.desc(), JobMatchScore.id.desc()),
+    )
+
+    @property
+    def latest_match(self) -> JobMatchScore | None:
+        return self.match_scores[0] if self.match_scores else None
+
+    @property
+    def match_score(self) -> int | None:
+        latest = self.latest_match
+        return latest.overall_score if latest else None
 
 
 class JobSource(Base):
