@@ -1,6 +1,7 @@
 """Shared fixtures: a migrated temporary database, settings isolated from .env, an app,
 the local user and auth headers."""
 
+import shutil
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -10,8 +11,11 @@ from alembic import command
 from alembic.config import Config
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from pwdlib import PasswordHash
+from pwdlib.hashers.argon2 import Argon2Hasher
 from sqlalchemy.orm import Session
 
+from app.core import security
 from app.core.config import Settings
 from app.main import create_app
 from app.models.auth import User
@@ -22,6 +26,11 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 TEST_SECRET = "test-signing-key-" * 3
 TEST_USERNAME = "owner"
 TEST_PASSWORD = "correct horse battery"
+
+# Still argon2id, at the lowest cost argon2 accepts: production's cost is a property of
+# app/core/security.py, not of what the tests check, and it was most of the suite's time.
+PRODUCTION_PASSWORD_HASH = security._password_hash
+CHEAP_PASSWORD_HASH = PasswordHash((Argon2Hasher(time_cost=1, memory_cost=8, parallelism=1),))
 
 
 def alembic_config(database_url: str) -> Config:
@@ -44,12 +53,31 @@ def make_settings(**overrides: Any) -> Settings:
     return Settings(_env_file=None, **values)
 
 
+@pytest.fixture(scope="session", autouse=True)
+def cheap_password_hash() -> Iterator[None]:
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(security, "_password_hash", CHEAP_PASSWORD_HASH)
+        yield
+
+
+@pytest.fixture(scope="session")
+def migrated_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """One SQLite file migrated to head, the same way the real database is built.
+
+    Alembic disposes its engine when done, which checkpoints the WAL into the file, so the
+    file alone is a complete copy.
+    """
+    path = tmp_path_factory.mktemp("template") / "template.db"
+    command.upgrade(alembic_config(sqlite_url(path)), "head")
+    return path
+
+
 @pytest.fixture
-def database_url(tmp_path: Path) -> str:
-    """A fresh SQLite file migrated to head, the same way the real database is built."""
-    url = sqlite_url(tmp_path / "test.db")
-    command.upgrade(alembic_config(url), "head")
-    return url
+def database_url(tmp_path: Path, migrated_template: Path) -> str:
+    """A fresh copy of the migrated template, so every test still has its own database."""
+    path = tmp_path / "test.db"
+    shutil.copyfile(migrated_template, path)
+    return sqlite_url(path)
 
 
 @pytest.fixture

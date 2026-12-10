@@ -3,6 +3,7 @@ from datetime import UTC, datetime, timedelta
 import jwt
 import pytest
 
+from app.core import security
 from app.core.exceptions import NotAuthenticatedError
 from app.core.security import (
     ALGORITHM,
@@ -11,7 +12,7 @@ from app.core.security import (
     hash_password,
     verify_password,
 )
-from tests.conftest import TEST_SECRET, make_settings
+from tests.conftest import PRODUCTION_PASSWORD_HASH, TEST_SECRET, make_settings
 
 SETTINGS = make_settings()
 
@@ -26,7 +27,9 @@ def _valid_claims(**overrides: object) -> dict:
     return {**claims, "ver": 0, **overrides}
 
 
-def test_password_hash_verifies_only_the_same_password() -> None:
+def test_password_hash_verifies_only_the_same_password(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The other tests use a cheap hasher (conftest); this one keeps production's parameters.
+    monkeypatch.setattr(security, "_password_hash", PRODUCTION_PASSWORD_HASH)
     hashed = hash_password("correct horse battery")
 
     assert hashed.startswith("$argon2id$")

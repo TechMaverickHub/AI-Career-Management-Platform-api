@@ -26,6 +26,7 @@ are the intended order and get their own task file when they come up.
 | 018 | GitHub synchronisation, idempotent sync events, conflict resolution | synchronization | P4 | Not started |
 | 019 | Naukri update state machine, queue APIs, screenshot verification records | profile_optimizer | P5 | Not started |
 | 020 | Hardening: offline workflows, error recovery, backup, security review | all | P6 | Not started |
+| 021 | [Test suite speed: migrated template database per session, cheap argon2 in tests](tasks/021-test-speed.md) | tests | — | ✅ Done; 261 tests in about 13–19 s (was 52–61 s on the same machine) |
 
 The first delivery (001–005, see [plan.md](plan.md)) is complete: the frontend can start on
 auth, profile and dashboard. Next: task 008 (recruiters and interactions): plan, then implement.
