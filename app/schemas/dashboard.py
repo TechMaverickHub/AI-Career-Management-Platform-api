@@ -47,6 +47,10 @@ class InterviewsOverview(BaseModel):
     next_scheduled_at: datetime | None
 
 
+class NotificationsOverview(BaseModel):
+    unread: int
+
+
 class DashboardOverview(BaseModel):
     profile: ProfileOverview
     activity: ActivityOverview
@@ -55,6 +59,7 @@ class DashboardOverview(BaseModel):
     skills: SkillsOverview
     learning: LearningOverview
     interviews: InterviewsOverview
+    notifications: NotificationsOverview
 
 
 class AuditEventResponse(BaseModel):

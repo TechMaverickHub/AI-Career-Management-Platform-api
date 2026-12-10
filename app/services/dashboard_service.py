@@ -16,6 +16,7 @@ from app.schemas.dashboard import (
     JobsOverview,
     LearningOverview,
     MigrationStatus,
+    NotificationsOverview,
     ProfileOverview,
     SkillsOverview,
 )
@@ -26,6 +27,7 @@ from app.services import (
     interview_service,
     job_service,
     learning_service,
+    notification_service,
     skill_service,
 )
 
@@ -48,6 +50,7 @@ def overview(session: Session) -> DashboardOverview:
             upcoming=interview_service.count_upcoming(session),
             next_scheduled_at=interview_service.next_scheduled_at(session),
         ),
+        notifications=NotificationsOverview(unread=notification_service.count_unread(session)),
     )
 
 

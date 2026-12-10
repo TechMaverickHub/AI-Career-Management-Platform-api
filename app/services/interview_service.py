@@ -5,7 +5,7 @@ Adding an interview does not move the application's status: status moves stay ex
 """
 
 from collections.abc import Sequence
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -69,6 +69,11 @@ def count_all(session: Session) -> int:
 
 def count_upcoming(session: Session) -> int:
     return repository.count(session, InterviewFilters(upcoming_from=utc_now()))
+
+
+def list_scheduled_within(session: Session, window: timedelta) -> Sequence[Interview]:
+    now = utc_now()
+    return repository.scheduled_between(session, now, now + window)
 
 
 def next_scheduled_at(session: Session) -> datetime | None:

@@ -129,8 +129,16 @@ def count_by_status(session: Session) -> dict[str, int]:
 
 
 def count_follow_ups_due(session: Session) -> int:
-    filters = ApplicationFilters(follow_up_by=today(), open_statuses=OPEN_STATUSES)
-    return repository.count(session, filters)
+    return repository.count(session, _follow_ups_due())
+
+
+def list_follow_ups_due(session: Session) -> Sequence[Application]:
+    return repository.find_all(session, _follow_ups_due())
+
+
+def _follow_ups_due() -> ApplicationFilters:
+    # Open applications whose follow-up date is today or earlier.
+    return ApplicationFilters(follow_up_by=today(), open_statuses=OPEN_STATUSES)
 
 
 def check_transition(current: str, target: str) -> None:

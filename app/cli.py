@@ -1,4 +1,9 @@
-"""Operator commands. `uv run python -m app.cli create-user --username <name>`."""
+"""Operator commands.
+
+- `uv run python -m app.cli create-user --username <name>`
+- `uv run python -m app.cli send-reminders`: follow-ups due and interviews in the next 24 hours,
+  as in-app notifications. Safe to rerun; schedule it (task 020) or run it by hand.
+"""
 
 import argparse
 import getpass
@@ -10,7 +15,7 @@ from pydantic import ValidationError
 from app.core.config import Settings, get_settings
 from app.core.database import create_db_engine, create_session_factory
 from app.schemas.auth import CreateUserInput
-from app.services import auth_service
+from app.services import auth_service, reminder_service
 from app.services.auth_service import UserAlreadyExistsError
 
 PasswordReader = Callable[[str], str]
@@ -42,6 +47,19 @@ def create_user(username: str, settings: Settings, read_password: PasswordReader
     return 0
 
 
+def send_reminders(settings: Settings) -> int:
+    engine = create_db_engine(settings.database_url)
+    try:
+        with create_session_factory(engine)() as session:
+            counts = reminder_service.generate_reminders(session)
+    finally:
+        engine.dispose()
+    print(
+        f"Reminders added: {counts.follow_up_due} follow-up, {counts.interview_upcoming} interview."
+    )
+    return 0
+
+
 def main(
     argv: Sequence[str] | None = None,
     settings: Settings | None = None,
@@ -51,9 +69,13 @@ def main(
     commands = parser.add_subparsers(dest="command", required=True)
     create = commands.add_parser("create-user", help="Create the single local user")
     create.add_argument("--username", required=True)
+    commands.add_parser("send-reminders", help="Add due follow-up and interview reminders")
     args = parser.parse_args(argv)
 
-    return create_user(args.username, settings or get_settings(), read_password)
+    settings = settings or get_settings()
+    if args.command == "send-reminders":
+        return send_reminders(settings)
+    return create_user(args.username, settings, read_password)
 
 
 if __name__ == "__main__":

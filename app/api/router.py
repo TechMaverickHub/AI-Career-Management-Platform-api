@@ -11,6 +11,7 @@ from app.api.v1 import (
     interviews,
     jobs,
     learning,
+    notifications,
     recruiters,
     skills,
 )
@@ -31,3 +32,4 @@ api_router.include_router(recruiters.router)
 api_router.include_router(skills.router)
 api_router.include_router(learning.router)
 api_router.include_router(interviews.router)
+api_router.include_router(notifications.router)

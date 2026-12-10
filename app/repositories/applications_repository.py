@@ -73,6 +73,10 @@ def count(session: Session, filters: ApplicationFilters) -> int:
     return session.scalar(select(func.count()).select_from(_filtered(filters).subquery())) or 0
 
 
+def find_all(session: Session, filters: ApplicationFilters) -> Sequence[Application]:
+    return session.scalars(_filtered(filters).order_by(Application.id)).unique().all()
+
+
 def count_by_status(session: Session) -> dict[str, int]:
     rows = session.execute(
         select(Application.status, func.count()).group_by(Application.status)

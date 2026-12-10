@@ -51,7 +51,7 @@ revoked). Protected routers depend on `CurrentUser` (`app/core/dependencies.py`)
 ## dashboard
 | Method | Path | Notes | Task |
 |---|---|---|---|
-| GET | `dashboard/overview` | `{profile: {completeness_percent, missing_fields[], latest_snapshot_version, updated_at}, activity: {events_last_7_days, last_login_at}, jobs: {total, by_status: {<every status>: n}}, applications: {total, by_status, follow_ups_due}, skills: {total, verified}, learning: {by_status, hours_total}, interviews: {total, upcoming, next_scheduled_at}}` (`jobs` added in 006, `applications` in 007, `skills` in 009, `learning` in 010a, `interviews` in 010b). Read-only: never creates the profile. Completeness counts 6 fields (roles, experience, locations, company types, expected salary, goals). Later tasks add sections (applications, jobs, approvals, notifications); the response only grows | 005 ✅ |
+| GET | `dashboard/overview` | `{profile: {completeness_percent, missing_fields[], latest_snapshot_version, updated_at}, activity: {events_last_7_days, last_login_at}, jobs: {total, by_status: {<every status>: n}}, applications: {total, by_status, follow_ups_due}, skills: {total, verified}, learning: {by_status, hours_total}, interviews: {total, upcoming, next_scheduled_at}, notifications: {unread}}` (`jobs` added in 006, `applications` in 007, `skills` in 009, `learning` in 010a, `interviews` in 010b, `notifications` in 010c). Read-only: never creates the profile. Completeness counts 6 fields (roles, experience, locations, company types, expected salary, goals). Later tasks add sections (applications, jobs, approvals, notifications); the response only grows | 005 ✅ |
 | GET | `dashboard/activity` | Audit events, newest first, paginated: `[{id, event_type, entity_type, entity_id, summary, metadata, created_at}]`. Event types so far: `auth.login`, `auth.login_failed`, `auth.logout`, `auth.password_changed`, `career_profile.updated`, `career_profile.imported`, `job.imported` (006; new jobs only, not duplicates) | 005 ✅ |
 | GET | `dashboard/health` | `{status: ok\|degraded, database: "ok", migrations: {current, head, up_to_date}, version}`; `degraded` (200) when the database is behind the code's migrations. Provider status is added in task 013 | 005 ✅ |
 
@@ -173,9 +173,20 @@ Audit events: `interview.created` (`{interview_type, round}`), `interview.update
 ## notifications
 | Method | Path | Notes | Task |
 |---|---|---|---|
-| GET | `notifications` | Filters `read`, `priority` | 010 |
-| PATCH | `notifications/{id}/read` | Mark read | 010 |
-| POST | `notifications/read-all` | Mark all read | 010 |
+| GET | `notifications` | Paginated, newest first (`created_at` desc, then id; no `sort`): `[{id, notification_type, title, message, priority, channel, entity_type, entity_id, read_at, created_at}]`. Filters `read` (true/false), `priority` `low\|normal\|high`, `notification_type` `follow_up_due\|interview_upcoming` | 010c ✅ |
+| PATCH | `notifications/{id}/read` | Sets `read_at` once; a retry keeps the first time. Returns the notification. 404 | 010c ✅ |
+| POST | `notifications/read-all` | Marks every unread notification read; `data: {updated}` | 010c ✅ |
+
+There is no create endpoint: the system creates notifications. The reminder job
+(`uv run python -m app.cli send-reminders`, scheduled in task 020) adds:
+- `follow_up_due` (priority `normal`): open applications whose `next_follow_up` is today or
+  earlier.
+- `interview_upcoming` (priority `high`): interviews in the next 24 hours.
+
+Each has an idempotency key, so reruns add nothing until the date moves. A run is audited as
+`notifications.generated` (`{follow_up_due, interview_upcoming}` counts). Reading isn't
+audited. Reminder text names the company and role; it stays local (Telegram delivery, 017,
+must sanitize).
 
 ## sync
 | Method | Path | Notes | Task |

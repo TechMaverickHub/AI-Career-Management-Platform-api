@@ -6,7 +6,8 @@ only inside migrations (pragmas, indexes, batch rewrites).
 > Status: migrations `0001_baseline` (task 002), `0002_auth` (task 003),
 > `0003_career_profile` (task 004), `0004_audit_events` (task 005), `0005_jobs` (task 006)
 > `0006_applications` (task 007), `0007_recruiters` (task 008), `0008_skills` (task 009),
-> `0009_learning_activities` (task 010a) and `0010_interviews` (task 010b). Tables marked ✅
+> `0009_learning_activities` (task 010a), `0010_interviews` (task 010b) and
+> `0011_notifications` (task 010c). Tables marked ✅
 > exist; the rest list the task that will create them. Update this file when a migration lands.
 
 ## Conventions
@@ -130,10 +131,20 @@ only inside migrations (pragmas, indexes, batch rewrites).
   `scheduled_at` (nullable, indexed), `feedback TEXT`, `strengths JSON`, `weaknesses JSON`,
   `next_actions JSON` (lists of strings, default `[]`), `created_at`, `updated_at`.
 
-### notifications (task 010c)
-- **notifications**: `id`, `notification_type`, `title`, `message`, `priority`,
-  `channel (in_app|telegram)`, `read_at`, `created_at`. Idempotency key unique per
-  scheduled notification.
+### notifications (task 010c ✅, migration `0011_notifications`)
+- **notifications**:
+  - `id`
+  - `notification_type` CHECK `follow_up_due|interview_upcoming`; later producers add types in
+    their own migrations
+  - `title VARCHAR(200)`, `message VARCHAR(1000)`
+  - `priority` CHECK `low|normal|high` (default `normal`)
+  - `channel` CHECK `in_app|telegram` (default `in_app`)
+  - `entity_type`, `entity_id`: what it is about, with no FK, so a notification outlives its
+    subject
+  - `idempotency_key VARCHAR(200)` UNIQUE, nullable (null for one-offs)
+  - `read_at`, `created_at` (indexed)
+- **Reminder keys:** `follow_up:{application_id}:{next_follow_up}` and
+  `interview:{interview_id}:{scheduled_at, UTC to the minute}`.
 
 ### profile optimizer (tasks 012, 019)
 - **profile_recommendations**: `id`, `section`, `original_content`, `suggested_content`,

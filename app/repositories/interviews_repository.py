@@ -65,6 +65,15 @@ def count(session: Session, filters: InterviewFilters) -> int:
     return session.scalar(select(func.count()).select_from(_filtered(filters).subquery())) or 0
 
 
+def scheduled_between(session: Session, start: datetime, end: datetime) -> Sequence[Interview]:
+    query = (
+        select(Interview)
+        .where(Interview.scheduled_at >= start, Interview.scheduled_at < end)
+        .order_by(Interview.scheduled_at, Interview.id)
+    )
+    return session.scalars(query).unique().all()
+
+
 def next_scheduled_at(session: Session, now: datetime) -> datetime | None:
     return session.scalar(
         select(func.min(Interview.scheduled_at)).where(Interview.scheduled_at >= now)
