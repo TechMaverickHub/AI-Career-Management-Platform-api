@@ -5,10 +5,10 @@ Nothing here touches Naukri: an approved Naukri-section change only joins the up
 
 from typing import Annotated
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, status
 
 from app.core.database import DbSession
-from app.core.dependencies import CurrentUser
+from app.core.dependencies import CurrentUser, LLMProviders
 from app.schemas.common import Envelope, error_responses, page_meta, success_response
 from app.schemas.profile_optimizer import (
     EditInput,
@@ -118,4 +118,27 @@ def edit(
     recommendation = service.edit(db, recommendation_id, body.suggested_content)
     return success_response(
         RecommendationDetail.model_validate(recommendation), message="Suggestion edited."
+    )
+
+
+@router.post(
+    f"{RECOMMENDATION}/alternative",
+    summary="Ask for an alternative suggestion",
+    description=(
+        "**201**. The LLM writes a different headline or key-skills list under the same "
+        "evidence rules: a headline names only verified skills, target roles and your "
+        "experience figure; key skills are only your skills (1-20, no repeats). The result is "
+        "a new pending recommendation (`prompt_version` `profile_alternative/v1`) that "
+        "supersedes this one; approve, reject or edit it as usual. Only pending headline and "
+        "key-skills suggestions (409 otherwise). 503 with a `run_id` leaves this one pending."
+    ),
+    status_code=status.HTTP_201_CREATED,
+    responses=error_responses(401, 404, 409, 503),
+)
+def alternative(
+    recommendation_id: str, _: CurrentUser, db: DbSession, providers: LLMProviders
+) -> Envelope[RecommendationDetail]:
+    recommendation = service.alternative(db, providers, recommendation_id)
+    return success_response(
+        RecommendationDetail.model_validate(recommendation), message="Alternative suggested."
     )

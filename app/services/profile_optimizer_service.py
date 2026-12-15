@@ -2,23 +2,35 @@
 
 Approving a Naukri section (key skills, headline) queues an update for the browser helper
 (task 019); at most one update is queued per day, and later approvals wait as "approved".
-Approving a verified-skill draft applies the change to the skill. Nothing here contacts
-Naukri.
+Approving a verified-skill draft applies the change to the skill. An alternative suggestion
+(015d) is written by the LLM under the same evidence rules and replaces the pending one.
+Nothing here contacts Naukri.
 """
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import Any
 
 from sqlalchemy.orm import Session
 
+from app.agents import profile_writer
+from app.agents.execution import run_agent
+from app.agents.profile_writer import AlternativeOutput
 from app.core.exceptions import ConflictError, FieldValidationError
+from app.integrations.llm.base import LLMProvider
+from app.models.agent import AgentRun
 from app.models.base import utc_now
-from app.models.profile_optimizer import ProfileRecommendation, ProfileUpdateQueueItem
+from app.models.profile_optimizer import (
+    NAUKRI_SECTIONS,
+    ProfileRecommendation,
+    ProfileUpdateQueueItem,
+)
 from app.repositories import profile_optimizer_repository as repository
 from app.repositories.profile_optimizer_repository import RecommendationFilters
 from app.schemas.profile_optimizer import RecommendationSearchParams
 from app.services import (
+    agent_run_service,
     audit_service,
     career_profile_service,
     job_matching_service,
@@ -26,6 +38,8 @@ from app.services import (
     profile_recommendation_service,
     skill_service,
 )
+from app.services.agent_run_service import AuditEntry
+from app.services.llm_service import StructuredResult
 from app.services.profile_recommendation_service import RECOMMENDATION_LIFETIME, Draft
 from app.utils import profile_rules
 from app.utils.profile_rules import SkillFact, Suggestion
@@ -130,6 +144,41 @@ def edit(session: Session, recommendation_id: str, content: str) -> ProfileRecom
     return recommendation
 
 
+def alternative(
+    session: Session, providers: Mapping[str, LLMProvider], recommendation_id: str
+) -> ProfileRecommendation:
+    """An LLM-written alternative to a pending headline or key-skills suggestion. It is a new
+    pending recommendation and supersedes the current one; the user still decides."""
+    current = profile_recommendation_service.get_pending(session, recommendation_id)
+    if current.section not in NAUKRI_SECTIONS:
+        raise ConflictError(
+            "Only headline and key-skills suggestions have alternatives.",
+            field="section",
+            detail=current.section,
+        )
+    facts = _alternative_facts(session, current)
+    run = agent_run_service.start_run(session, "profile", "alternative", None)
+    session.commit()
+    result = run_agent(
+        session, run, lambda: profile_writer.write_alternative(session, providers, facts)
+    )
+    draft = Draft(
+        section=current.section,
+        content=result.value.content,
+        reason=result.value.reason,
+        confidence=current.confidence,  # the same evidence as the suggestion it replaces
+        evidence=[*current.supporting_evidence, {"alternative_to": current.id, "run_id": run.id}],
+        prompt_version="/".join(profile_writer.ALTERNATIVE_PROMPT),
+    )
+    created = profile_recommendation_service.propose(session, draft).recommendation
+    if created is None:  # already the last approved content: nothing new to decide
+        raise ConflictError("The alternative matches your last approved content.")
+    profile_recommendation_service.record(session, created, "created")
+    _finish_alternative_run(session, run, result, created)
+    session.commit()
+    return created
+
+
 def get_recommendation(session: Session, recommendation_id: str) -> ProfileRecommendation:
     recommendation = profile_recommendation_service.get(session, recommendation_id)
     session.commit()  # keeps any expiry that get() applied
@@ -188,6 +237,41 @@ def _skill_facts(session: Session) -> list[SkillFact]:
         )
         for skill in skill_service.all_skills(session)
     ]
+
+
+def _alternative_facts(session: Session, current: ProfileRecommendation) -> dict[str, Any]:
+    profile = career_profile_service.find_profile(session)
+    years = profile.experience_years if profile else None
+    return {
+        "section": current.section,
+        "current_suggestion": current.suggested_content,
+        "target_roles": list(profile.target_roles) if profile else [],
+        # 4.0 is written "4", so the headline's number check matches how it reads.
+        "experience_years": f"{years:g}" if years is not None else None,
+        "your_skills": [
+            {"name": s.name, "verified": s.verified, "jobs_matching": s.demand}
+            for s in _skill_facts(session)
+        ],
+    }
+
+
+def _finish_alternative_run(
+    session: Session,
+    run: AgentRun,
+    result: StructuredResult[AlternativeOutput],
+    created: ProfileRecommendation,
+) -> None:
+    run.provider, run.model = result.provider, result.model
+    run.prompt_version = created.prompt_version
+    step = AuditEntry(
+        "step.write_alternative",
+        input_reference=f"profile_recommendations:{created.supporting_evidence[-1]['alternative_to']}",
+        sources=["profile", "skills"],
+        validation_result={"valid": True, "model": "AlternativeOutput"},
+        metadata={"section": created.section, "skills_used": len(result.value.skills_used)},
+    )
+    agent_run_service.log(session, run.id, step)
+    agent_run_service.complete_run(session, run, f"profile_recommendations:{created.id}")
 
 
 def _draft(suggestion: Suggestion) -> Draft:

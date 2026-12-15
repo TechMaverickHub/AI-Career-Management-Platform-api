@@ -35,6 +35,7 @@ class Draft:
     entity_type: str | None = None
     entity_id: str | None = None
     proposed_changes: dict[str, Any] | None = None
+    prompt_version: str = RULES_VERSION  # an LLM-written draft records its prompt instead
 
 
 @dataclass(frozen=True)
@@ -61,7 +62,7 @@ def propose(session: Session, draft: Draft) -> Proposal:
         reason=draft.reason,
         supporting_evidence=draft.evidence,
         confidence=draft.confidence,
-        prompt_version=RULES_VERSION,
+        prompt_version=draft.prompt_version,
         entity_type=draft.entity_type,
         entity_id=draft.entity_id,
         proposed_changes=draft.proposed_changes,
