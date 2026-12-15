@@ -60,7 +60,9 @@ class AgentRun(Base):
         back_populates="run",
         cascade="all, delete-orphan",
         passive_deletes=True,
-        order_by="AgentAuditLog.timestamp, AgentAuditLog.id",
+        # Steps written in the same clock tick tie on timestamp, and ids are random UUIDs:
+        # SQLite's rowid (insertion order) keeps such steps in the order they happened.
+        order_by="AgentAuditLog.timestamp, literal_column('agent_audit_logs.rowid')",
         lazy="selectin",
     )
 

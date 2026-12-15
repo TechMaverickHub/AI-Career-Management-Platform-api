@@ -90,3 +90,31 @@ class LearningActivityResponse(BaseModel):
     completed_at: datetime | None
     created_at: datetime
     updated_at: datetime
+
+
+class RoadmapItemResponse(BaseModel):
+    skill: str  # one of the roadmap's gaps
+    activity: str
+    reason: str
+    estimated_hours: int
+    adopted_activity_id: str | None  # the learning activity it became, once adopted
+
+
+class SkillGapResponse(BaseModel):
+    skill: str
+    jobs: int  # open jobs whose current match score lists it as missing
+
+
+class RoadmapResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    items: list[RoadmapItemResponse]  # in learning order; positions are 1-based
+    gaps: list[SkillGapResponse]  # the deterministic basis the items were planned from
+    agent_run_id: str | None
+    created_at: datetime
+
+
+class AdoptionResponse(BaseModel):
+    roadmap: RoadmapResponse
+    activity: LearningActivityResponse

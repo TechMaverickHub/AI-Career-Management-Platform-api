@@ -6,7 +6,7 @@ only inside migrations (pragmas, indexes, batch rewrites).
 > Status: migrations `0001_baseline` (task 002), `0002_auth` (task 003),
 > `0003_career_profile` (task 004), `0004_audit_events` (task 005), `0005_jobs` (task 006)
 > `0006_applications` (task 007), `0007_recruiters` (task 008), `0008_skills` (task 009),
-> `0009_learning_activities` (task 010a), `0010_interviews` (task 010b),
+> `0009_learning_activities` (task 010a), `0017_learning_roadmaps` (task 015b), `0010_interviews` (task 010b),
 > `0011_notifications` (task 010c) and `0012_job_match_scores` (task 011). Tables marked ✅
 > exist; the rest list the task that will create them. Update this file when a migration lands.
 
@@ -136,6 +136,11 @@ only inside migrations (pragmas, indexes, batch rewrites).
   `activity VARCHAR(200)`, `status` CHECK `planned|in_progress|completed|dropped` (default
   `planned`), `hours_spent REAL` (default 0, CHECK ≥ 0), `evidence TEXT`, `completed_at`
   (CHECK: set exactly when status is `completed`), `created_at`, `updated_at`.
+
+- **learning_roadmaps** (015b, migration `0017_learning_roadmaps`): `id`, `items JSON`
+  (`[{skill, activity, reason, estimated_hours, adopted_activity_id}]`), `gaps JSON`
+  (`[{skill, jobs}]`, the deterministic basis), `agent_run_id FK agent_runs` SET NULL,
+  `created_at` (indexed). The newest row is current; older rows are history.
 
 ### interviews (task 010b ✅, migration `0010_interviews`)
 - **interviews**: `id`, `application_id FK` (required, indexed, `ON DELETE CASCADE`: an

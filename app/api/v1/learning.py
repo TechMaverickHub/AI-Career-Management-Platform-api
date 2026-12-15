@@ -1,19 +1,22 @@
-"""Learning activities. The roadmap endpoints arrive with roadmap generation (task 015)."""
+"""Learning activities and the generated learning roadmap (015b)."""
 
 from typing import Annotated
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, Path, Query, status
 
 from app.core.database import DbSession
-from app.core.dependencies import CurrentUser
+from app.core.dependencies import CurrentUser, LLMProviders
 from app.schemas.common import Envelope, error_responses, page_meta, success_response
 from app.schemas.learning import (
+    AdoptionResponse,
     LearningActivityCreate,
     LearningActivityResponse,
     LearningActivityUpdate,
     LearningSearchParams,
+    RoadmapResponse,
 )
 from app.services import learning_service as service
+from app.services import roadmap_service
 
 router = APIRouter(prefix="/learning", tags=["learning"])
 
@@ -60,3 +63,62 @@ def update_activity(
     return success_response(
         LearningActivityResponse.model_validate(activity), message="Learning activity updated."
     )
+
+
+@router.get(
+    "/roadmap",
+    summary="The current learning roadmap",
+    description="The newest generated roadmap. 404 until one is generated.",
+    responses=error_responses(401, 404),
+)
+def get_roadmap(_: CurrentUser, db: DbSession) -> Envelope[RoadmapResponse]:
+    return success_response(RoadmapResponse.model_validate(roadmap_service.current(db)))
+
+
+@router.post(
+    "/roadmap/generate",
+    summary="Generate a learning roadmap",
+    description=(
+        "**201**. Skill gaps are computed deterministically: skills the current match scores "
+        "of open jobs list as missing, minus skills you have, most demanded first (top 10). "
+        "The LLM orders them with your target roles, career goals and approved goal memories "
+        "and suggests one activity per item (1-8 items); an item for a skill that is not a "
+        "gap is rejected. The new roadmap becomes current. 409 with no gaps (no LLM call); "
+        "503 with a `run_id` keeps the previous roadmap."
+    ),
+    status_code=status.HTTP_201_CREATED,
+    responses=error_responses(401, 409, 503),
+)
+def generate_roadmap(
+    _: CurrentUser, db: DbSession, providers: LLMProviders
+) -> Envelope[RoadmapResponse]:
+    roadmap = roadmap_service.generate(db, providers)
+    return success_response(
+        RoadmapResponse.model_validate(roadmap), message="Learning roadmap generated."
+    )
+
+
+@router.post(
+    "/roadmap/{roadmap_id}/items/{position}/adopt",
+    summary="Adopt a roadmap item as a planned learning activity",
+    description=(
+        "**201**. Creates a `planned` learning activity from item `position` (1-based) of the "
+        "current roadmap, linked to your skill of the same name if you have one. 409 if the "
+        "roadmap is no longer current or the item was already adopted (`details[0].message` "
+        "= its activity id); 404 for an unknown roadmap or position."
+    ),
+    status_code=status.HTTP_201_CREATED,
+    responses=error_responses(401, 404, 409, 422),
+)
+def adopt_roadmap_item(
+    roadmap_id: str,
+    position: Annotated[int, Path(ge=1)],
+    _: CurrentUser,
+    db: DbSession,
+) -> Envelope[AdoptionResponse]:
+    roadmap, activity = roadmap_service.adopt(db, roadmap_id, position)
+    data = AdoptionResponse(
+        roadmap=RoadmapResponse.model_validate(roadmap),
+        activity=LearningActivityResponse.model_validate(activity),
+    )
+    return success_response(data, message="Roadmap item adopted.")

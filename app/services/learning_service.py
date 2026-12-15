@@ -29,6 +29,13 @@ COMPLETED = "completed"
 
 
 def create_activity(session: Session, data: LearningActivityCreate) -> LearningActivity:
+    activity = add_activity(session, data)
+    session.commit()
+    return activity
+
+
+def add_activity(session: Session, data: LearningActivityCreate) -> LearningActivity:
+    """Adds and audits without committing, for callers that change more in one transaction."""
     activity = LearningActivity(
         activity=data.activity,
         skill=_skill(session, data.skill_id),
@@ -39,7 +46,6 @@ def create_activity(session: Session, data: LearningActivityCreate) -> LearningA
     )
     repository.add(session, activity)
     _record(session, activity.id, "activity_added", "Learning activity added.", {})
-    session.commit()
     return activity
 
 

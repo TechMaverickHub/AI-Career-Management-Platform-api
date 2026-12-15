@@ -13,6 +13,7 @@ from app.models.interview import Interview
 from app.models.job import Job, JobSource
 from app.models.job_match import JobMatchScore
 from app.models.learning import LearningActivity
+from app.models.learning_roadmap import LearningRoadmap
 from app.models.notification import Notification
 from app.models.profile_optimizer import (
     ProfileApproval,
@@ -39,6 +40,7 @@ __all__ = [
     "JobMatchScore",
     "JobSource",
     "LearningActivity",
+    "LearningRoadmap",
     "Notification",
     "ProfileApproval",
     "ProfileRecommendation",

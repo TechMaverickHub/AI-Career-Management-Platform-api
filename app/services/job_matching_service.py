@@ -121,6 +121,28 @@ def skill_demand(session: Session) -> Counter[str]:
     )
 
 
+@dataclass(frozen=True)
+class SkillGap:
+    skill: str  # as the first job listing it spells it
+    jobs: int  # open jobs whose current score lists it as missing
+
+
+def skill_gaps(session: Session, limit: int) -> list[SkillGap]:
+    """Skills open jobs ask for that the user lacks, most demanded first (ties by name).
+    Skills added since a job was scored no longer count as gaps."""
+    owned = {canonical_key(name) for name in skill_service.all_names(session)}
+    counts: Counter[str] = Counter()
+    spelling: dict[str, str] = {}
+    for missing in repository.latest_missing_skills(session, job_service.OPEN_JOB_STATUSES):
+        for skill in set(missing):
+            key = canonical_key(skill)
+            if key not in owned:
+                counts[key] += 1
+                spelling.setdefault(key, skill)
+    ranked = sorted(counts.items(), key=lambda item: (-item[1], spelling[item[0]].casefold()))
+    return [SkillGap(spelling[key], jobs) for key, jobs in ranked[:limit]]
+
+
 def _match_input(job: Job, profile: CareerProfile | None, session: Session) -> MatchInput:
     # No profile yet: every profile-based factor is neutral and reported as uncertain.
     return MatchInput(
