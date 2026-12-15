@@ -51,6 +51,10 @@ class AgentRun(Base):
     started_at: Mapped[datetime] = mapped_column(default=utc_now)
     completed_at: Mapped[datetime | None]
     error_summary: Mapped[str | None] = mapped_column(String(500))
+    # Set on a run that resumes a paused one (an approval decision, task 014b).
+    resumed_from_run_id: Mapped[str | None] = mapped_column(
+        ForeignKey("agent_runs.id", ondelete="SET NULL"), index=True
+    )
 
     audit_logs: Mapped[list["AgentAuditLog"]] = relationship(
         back_populates="run",

@@ -6,7 +6,7 @@ Approving a verified-skill draft applies the change to the skill. Nothing here c
 Naukri.
 """
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
@@ -22,6 +22,7 @@ from app.services import (
     audit_service,
     career_profile_service,
     job_matching_service,
+    memory_service,
     profile_recommendation_service,
     skill_service,
 )
@@ -72,33 +73,53 @@ def evaluate(session: Session) -> EvaluationResult:
 
 
 def approve(session: Session, recommendation_id: str) -> ProfileRecommendation:
-    recommendation = profile_recommendation_service.get_pending(session, recommendation_id)
-    if recommendation.section == "verified_skill":
-        changes = recommendation.proposed_changes or {}
-        skill_service.apply_approved_change(session, recommendation.entity_id or "", changes)
-    else:
-        _queue_update(session, recommendation)
-    recommendation.status = "approved"
-    profile_recommendation_service.record_decision(session, recommendation, "approved")
-    session.commit()
-    return recommendation
+    return _decide(session, recommendation_id, "approved")
 
 
 def reject(session: Session, recommendation_id: str) -> ProfileRecommendation:
+    return _decide(session, recommendation_id, "rejected")
+
+
+def _decide(session: Session, recommendation_id: str, decision: str) -> ProfileRecommendation:
     recommendation = profile_recommendation_service.get_pending(session, recommendation_id)
-    recommendation.status = "rejected"
-    profile_recommendation_service.record_decision(session, recommendation, "rejected")
+    handler = _DECISION_HANDLERS.get(recommendation.section, _queue_naukri_update)
+    handler(session, recommendation, decision)
+    recommendation.status = decision
+    profile_recommendation_service.record_decision(session, recommendation, decision)
     session.commit()
     return recommendation
+
+
+def _apply_skill_change(
+    session: Session, recommendation: ProfileRecommendation, decision: str
+) -> None:
+    if decision == "approved":
+        changes = recommendation.proposed_changes or {}
+        skill_service.apply_approved_change(session, recommendation.entity_id or "", changes)
+
+
+def _queue_naukri_update(
+    session: Session, recommendation: ProfileRecommendation, decision: str
+) -> None:
+    if decision == "approved":
+        _queue_update(session, recommendation)
+
+
+# What a decision does, per section; Naukri sections (the default) queue an update. A new
+# kind of approval adds an entry here (coding-standards: add, don't branch).
+_DECISION_HANDLERS: dict[str, Callable[[Session, ProfileRecommendation, str], None]] = {
+    "verified_skill": _apply_skill_change,
+    "career_memory": memory_service.apply_decision,
+}
+# Sections whose drafts are structured changes, not text: they can't be edited.
+_STRUCTURED_SECTIONS = ("verified_skill", "career_memory")
 
 
 def edit(session: Session, recommendation_id: str, content: str) -> ProfileRecommendation:
     """Replace the suggestion with the user's text. It stays pending: approval is separate."""
     recommendation = profile_recommendation_service.get_pending(session, recommendation_id)
-    if recommendation.section == "verified_skill":
-        raise ConflictError(
-            "A verified-skill change can't be edited; reject it and request the change again."
-        )
+    if recommendation.section in _STRUCTURED_SECTIONS:
+        raise ConflictError("This change can't be edited; reject it and request the change again.")
     if recommendation.section == "headline" and len(content) > MAX_HEADLINE_LENGTH:
         message = f"must be at most {MAX_HEADLINE_LENGTH} characters for a headline"
         raise FieldValidationError("body.suggested_content", message)

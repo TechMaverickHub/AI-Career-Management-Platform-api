@@ -26,10 +26,17 @@ class AuditEntry:
 
 
 def start_run(
-    session: Session, agent_name: str, workflow_name: str, conversation_id: str | None
+    session: Session,
+    agent_name: str,
+    workflow_name: str,
+    conversation_id: str | None,
+    resumed_from_run_id: str | None = None,
 ) -> AgentRun:
     run = AgentRun(
-        agent_name=agent_name, workflow_name=workflow_name, conversation_id=conversation_id
+        agent_name=agent_name,
+        workflow_name=workflow_name,
+        conversation_id=conversation_id,
+        resumed_from_run_id=resumed_from_run_id,
     )
     repository.add(session, run)
     return run
@@ -59,6 +66,22 @@ def complete_run(session: Session, run: AgentRun, output_reference: str) -> None
     run.status = "completed"
     run.completed_at = utc_now()
     log(session, run.id, AuditEntry("run.completed", output_reference=output_reference))
+
+
+def pause_run(session: Session, run: AgentRun, output_reference: str, pending: int) -> None:
+    """The run reached a sensitive action: it waits for the user's decision (approval rows)."""
+    run.status = "awaiting_approval"
+    entry = AuditEntry(
+        "run.paused", output_reference=output_reference, metadata={"pending_approvals": pending}
+    )
+    log(session, run.id, entry)
+
+
+def resolve_paused_run(session: Session, run: AgentRun) -> None:
+    """Every approval the run waited for has been decided."""
+    run.status = "completed"
+    run.completed_at = utc_now()
+    log(session, run.id, AuditEntry("approvals.resolved"))
 
 
 def fail_run(session: Session, run: AgentRun, error_code: str) -> None:

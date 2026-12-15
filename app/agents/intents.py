@@ -6,7 +6,15 @@ guess only narrows the context (the "general" intent sends every section).
 
 import re
 
-CONTEXT_SECTIONS = ("profile", "skills", "jobs", "applications", "learning", "interviews")
+CONTEXT_SECTIONS = (
+    "profile",
+    "memory",
+    "skills",
+    "jobs",
+    "applications",
+    "learning",
+    "interviews",
+)
 
 # Checked in order: the first intent with a matching keyword wins.
 INTENT_KEYWORDS: dict[str, tuple[str, ...]] = {
@@ -16,12 +24,13 @@ INTENT_KEYWORDS: dict[str, tuple[str, ...]] = {
     "skills": ("skill", "proficien", "verified", "evidence"),
     "jobs": ("job", "role", "opening", "vacanc", "match", "recommend", "position"),
 }
+# Approved memories (goals, constraints) shape every answer, so every intent includes them.
 INTENT_SECTIONS: dict[str, tuple[str, ...]] = {
-    "interviews": ("interviews", "applications", "profile"),
-    "applications": ("applications", "jobs", "profile"),
-    "learning": ("learning", "skills", "profile"),
-    "skills": ("skills", "profile", "jobs"),
-    "jobs": ("jobs", "skills", "profile"),
+    "interviews": ("interviews", "applications", "profile", "memory"),
+    "applications": ("applications", "jobs", "profile", "memory"),
+    "learning": ("learning", "skills", "profile", "memory"),
+    "skills": ("skills", "profile", "jobs", "memory"),
+    "jobs": ("jobs", "skills", "profile", "memory"),
     "general": CONTEXT_SECTIONS,
 }
 

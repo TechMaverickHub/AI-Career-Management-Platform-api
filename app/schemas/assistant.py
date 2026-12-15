@@ -1,9 +1,12 @@
 """Assistant contracts: chat, conversations and agent runs."""
 
 from datetime import datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from app.models.career_memory import MAX_MEMORY_LENGTH, MemoryKind, MemoryStatus
+from app.schemas.common import PageParams
 
 MAX_MESSAGE_LENGTH = 4000
 
@@ -31,6 +34,8 @@ class ChatResponse(BaseModel):
     intent: str
     sources: list[str]  # context sections the answer used
     message: MessageResponse
+    # Approval drafts for memories this message proposed; the run waits for them (014b).
+    pending_approvals: list[str]
 
 
 class ConversationSummary(BaseModel):
@@ -79,4 +84,33 @@ class RunResponse(BaseModel):
     started_at: datetime
     completed_at: datetime | None
     error_summary: str | None
+    resumed_from_run_id: str | None
     audit_logs: list[AuditLogResponse]
+
+
+class MemorySearchParams(PageParams):
+    status: MemoryStatus | None = None
+    kind: MemoryKind | None = None
+
+
+class MemoryUpdate(BaseModel):
+    """`kind` and `content` changes need an approval; `status` (archive/restore) applies."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    kind: MemoryKind | None = None
+    content: Annotated[str, Field(min_length=1, max_length=MAX_MEMORY_LENGTH)] | None = None
+    status: Literal["active", "archived"] | None = None
+
+
+class MemoryResponse(BaseModel):
+    id: str
+    kind: str
+    content: str
+    status: str
+    version: int
+    source_run_id: str | None
+    source_message_id: str | None
+    pending_recommendation_id: str | None  # decide it with the profile-optimizer endpoints
+    created_at: datetime
+    updated_at: datetime

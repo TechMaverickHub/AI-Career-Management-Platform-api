@@ -161,7 +161,8 @@ only inside migrations (pragmas, indexes, batch rewrites).
   `interview:{interview_id}:{scheduled_at, UTC to the minute}`.
 
 ### profile optimizer (task 012 ✅, migration 0013; 019 extends the queue)
-- **profile_recommendations**: `id`, `section` CHECK `key_skills|headline|verified_skill`,
+- **profile_recommendations**: `id`, `section` CHECK `key_skills|headline|verified_skill|career_memory`
+  (`career_memory` added in 014b, migration 0016),
   `original_content` (null; for Naukri sections the last approved content), `suggested_content`,
   `reason`, `supporting_evidence JSON`, `confidence` INT CHECK 0–100, `status` CHECK
   `pending|approved|rejected|superseded|expired`, `prompt_version` (the rule set `rules-1.0` until
@@ -179,7 +180,7 @@ only inside migrations (pragmas, indexes, batch rewrites).
   `processed_at`, `failure_reason`. At most one item per local day reaches `queued`; later
   approvals wait as `approved` with `queued_at` null until 019/020 promote them.
 
-### agents (task 014a ✅, migration 0015; memory in 014b)
+### agents (task 014a ✅, migration 0015; memory 014b ✅, migration 0016)
 - **conversations**: `id`, `title` (first 80 characters of the first message), `created_at`,
   `updated_at` (latest message). Stored locally only.
 - **conversation_messages**: `id`, `conversation_id FK` CASCADE, `role` CHECK `user|assistant`,
@@ -188,9 +189,17 @@ only inside migrations (pragmas, indexes, batch rewrites).
 - **agent_runs**: `id`, `conversation_id FK` SET NULL (indexed), `agent_name`, `workflow_name`,
   `provider`, `model`, `prompt_version` (`{prompt_id}/{version}`), `status` CHECK
   `running|completed|failed|awaiting_approval`, `intent`, `confidence` (null until a
-  deterministic basis exists), `started_at`, `completed_at`, `error_summary` (the error code).
+  deterministic basis exists), `started_at`, `completed_at`, `error_summary` (the error code),
+  `resumed_from_run_id FK agent_runs` SET NULL (014b: a decision resuming a paused run).
+- **career_memories** (014b): `id`, `kind` CHECK `goal|preference|constraint|fact`, `content
+  TEXT` (≤ 300), `status` CHECK `pending|active|rejected|archived|expired`, `version` (+1 per
+  approved change), `source_run_id FK agent_runs` SET NULL (indexed), `source_message_id FK
+  conversation_messages` SET NULL, `created_at`, `updated_at`. Approval drafts live in
+  `profile_recommendations` (section `career_memory`, `entity_id` = memory id,
+  `proposed_changes {action: create|update, kind?, content?}`).
 - **agent_audit_logs**: `id`, `agent_run_id FK` CASCADE, `event_type` (`run.started`,
-  `node.<name>`, `run.completed`, `run.failed`), `sanitized_input_reference`,
+  `node.<name>`, `run.paused`, `approvals.resolved`, `decision.applied`, `run.completed`,
+  `run.failed`), `sanitized_input_reference`,
   `sanitized_output_reference` (`conversation_messages:{id}`), `sources JSON`,
   `validation_result JSON`, `metadata JSON`, `timestamp`. References, not full prompts or
   answers.

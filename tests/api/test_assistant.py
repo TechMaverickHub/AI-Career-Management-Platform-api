@@ -20,6 +20,7 @@ RUNS = "/api/v1/assistant/runs"
 SKILLS = "/api/v1/skills"
 PROFILE = "/api/v1/career-profile"
 REPLY = json.dumps({"answer": "Python is your strongest skill.", "sources": ["skills"]})
+NO_MEMORIES = json.dumps({"memories": []})  # the extraction reply for first-person messages
 
 
 @pytest.fixture(autouse=True)
@@ -57,7 +58,7 @@ def test_chat_answers_from_context(
     client: TestClient, auth_headers: dict[str, str], groq: FakeProvider
 ) -> None:
     _add_skill(client, auth_headers)
-    groq.script = [REPLY]
+    groq.script = [REPLY, NO_MEMORIES]
 
     response = _chat(client, auth_headers, "Which of my skills are strongest?")
 
@@ -66,6 +67,7 @@ def test_chat_answers_from_context(
     assert (data["intent"], data["sources"]) == ("skills", ["skills"])
     assert data["message"]["role"] == "assistant"
     assert data["message"]["content"] == "Python is your strongest skill."
+    assert data["pending_approvals"] == []
     request = groq.requests[0]
     assert request.schema_name == "AssistantAnswer"
     assert '"name": "Python"' in request.user
@@ -102,6 +104,7 @@ def test_a_conversation_continues_and_is_listed(
 ) -> None:
     groq.script = [
         json.dumps({"answer": "one", "sources": []}),
+        NO_MEMORIES,
         json.dumps({"answer": "two", "sources": []}),
     ]
     first = _chat(client, auth_headers, "  How   is my search going? ").json()["data"]
@@ -137,7 +140,7 @@ def test_run_records_every_step_without_text(
     client: TestClient, auth_headers: dict[str, str], groq: FakeProvider
 ) -> None:
     _add_skill(client, auth_headers)
-    groq.script = [REPLY]
+    groq.script = [REPLY, NO_MEMORIES]
     chat = _chat(client, auth_headers, "Which skills should I show?").json()["data"]
 
     run = client.get(f"{RUNS}/{chat['run_id']}", headers=auth_headers).json()["data"]
@@ -148,7 +151,7 @@ def test_run_records_every_step_without_text(
         "openai/gpt-oss-20b",
     )
     assert (run["prompt_version"], run["intent"], run["workflow_name"]) == (
-        "assistant_answer/v1",
+        "assistant_answer/v2",
         "skills",
         "assistant_chat",
     )
@@ -158,6 +161,7 @@ def test_run_records_every_step_without_text(
         "node.classify_intent",
         "node.gather_context",
         "node.answer",
+        "node.extract_memory",
         "run.completed",
     ]
     logs = {log["event_type"]: log for log in run["audit_logs"]}

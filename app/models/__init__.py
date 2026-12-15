@@ -6,6 +6,7 @@ from app.models.application import Application
 from app.models.audit import AuditEvent
 from app.models.auth import RevokedToken, User
 from app.models.base import Base
+from app.models.career_memory import CareerMemory
 from app.models.career_profile import CareerProfile, ProfileSnapshot
 from app.models.company import Company
 from app.models.interview import Interview
@@ -28,6 +29,7 @@ __all__ = [
     "Application",
     "AuditEvent",
     "Base",
+    "CareerMemory",
     "CareerProfile",
     "Company",
     "Conversation",

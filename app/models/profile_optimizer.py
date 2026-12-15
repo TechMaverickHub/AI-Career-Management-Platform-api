@@ -12,7 +12,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, TimestampMixin, UUIDPk, enum_check, utc_now
 
-Section = Literal["key_skills", "headline", "verified_skill"]
+Section = Literal["key_skills", "headline", "verified_skill", "career_memory"]
 SECTIONS: tuple[str, ...] = get_args(Section)
 # Sections whose approval becomes a Naukri update; verified_skill changes apply locally.
 NAUKRI_SECTIONS = ("key_skills", "headline")

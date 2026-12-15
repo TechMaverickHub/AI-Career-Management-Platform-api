@@ -31,6 +31,7 @@ class ChatResult:
     reply: ConversationMessage
     intent: str
     sources: list[str]
+    pending_approvals: list[str]
 
 
 def chat(
@@ -50,6 +51,7 @@ def chat(
         "user_id": user_id,
         "task_id": run.id,
         "question": message,
+        "message_id": question.id,
         "pending_approvals": [],
         "error_state": None,
     }
@@ -71,9 +73,14 @@ def _finish(
     run.provider, run.model = result["provider"], result["model"]
     run.prompt_version = result["prompt_version"]
     reply = _add_message(session, conversation, "assistant", state["final_response"], run.id)
-    agent_run_service.complete_run(session, run, f"conversation_messages:{reply.id}")
+    pending = state.get("pending_approvals", [])
+    reference = f"conversation_messages:{reply.id}"
+    if pending:  # a sensitive action is waiting: the run resumes on the user's decision
+        agent_run_service.pause_run(session, run, reference, len(pending))
+    else:
+        agent_run_service.complete_run(session, run, reference)
     session.commit()
-    return ChatResult(conversation, run, reply, state["intent"], result["sources"])
+    return ChatResult(conversation, run, reply, state["intent"], result["sources"], pending)
 
 
 def search_conversations(

@@ -17,7 +17,7 @@ from app.integrations.llm.prompts import load_prompt
 from app.services import agent_run_service, llm_service
 from app.services.agent_run_service import AuditEntry
 
-ANSWER_PROMPT = ("assistant_answer", "v1")
+ANSWER_PROMPT = ("assistant_answer", "v2")
 MAX_ANSWER_LENGTH = 4000
 
 
