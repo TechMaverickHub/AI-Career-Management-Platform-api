@@ -117,8 +117,10 @@ only inside migrations (pragmas, indexes, batch rewrites).
   logs, audit events, AI input or GitHub.
 - **recruiter_interactions**: `id`, `recruiter_id FK CASCADE` (indexed), `interaction_type`
   CHECK `email|call|message|meeting|other`, `message TEXT`, `interaction_date`,
-  `next_follow_up DATE`, `created_at`. `extracted_actions JSON` and `confirmation_status`
-  arrive with the recruiter agent (task 015e).
+  `next_follow_up DATE`, `created_at`, `extracted_actions JSON` (default `[]`;
+  `[{type, due_date, evidence}]`, found by local rules) and `confirmation_status` CHECK
+  `none|pending|confirmed|dismissed` (default `none`), both added in 015e (migration
+  `0019_recruiter_actions`).
 
 ### skills (task 009 ✅, migration `0008_skills`)
 - **skills**: `id`, `name VARCHAR(100)`, `name_key` unique (case-folded, whitespace

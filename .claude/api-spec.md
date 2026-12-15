@@ -123,9 +123,11 @@ An application is recorded, never submitted by the API.
 | PATCH | `recruiters/{id}` | Partial; null clears an optional field and `company_name: null` unlinks; `name` cannot be null; 404 | 008 ✅ |
 | POST | `recruiters/{id}/interactions` | **201**. `interaction_type` `email\|call\|message\|meeting\|other`; optional `message` (1–10,000), `interaction_date` (offset required, returned UTC; default now; at most 5 min in the future), `next_follow_up` (date). Moves `last_contacted_at` forward only. 404 | 008 ✅ |
 | GET | `recruiters/{id}/interactions` | Paginated, newest `interaction_date` first: `[{id, recruiter_id, interaction_type, message, interaction_date, next_follow_up, created_at}]`; 404 | 008 ✅ |
+| POST | `recruiters/{id}/interactions/{interaction_id}/actions/confirm` | Since 015e every interaction also returns `extracted_actions [{type: send_resume\|schedule_call\|share_details\|apply\|follow_up, due_date, evidence}]` and `confirmation_status` (`none\|pending\|confirmed\|dismissed`). Actions are found by **local rules** when the interaction is logged (never an LLM: the message is a private conversation); due dates are read relative to the interaction's date (today/EOD, tomorrow, weekday, next week, `20 Dec`). Confirm → `confirmed`, and if `next_follow_up` is empty it becomes the earliest due date. Nothing contacts the recruiter. 409 unless `pending` (`details[0].message` = status); 404 (also for another recruiter's interaction) | 015e ✅ |
+| POST | `recruiters/{id}/interactions/{interaction_id}/actions/dismiss` | → `dismissed`; nothing else changes. 409 unless `pending`; 404 | 015e ✅ |
 
 Nothing here messages a recruiter. Audit events: `recruiter.created`, `recruiter.updated`
-(`{fields}`), `recruiter.interaction_added` (`{interaction_type}`); never names, contact
+(`{fields}`), `recruiter.interaction_added` (`{interaction_type}`), `recruiter.actions_extracted` (`{count, types}`), `recruiter.actions_confirmed`/`actions_dismissed` (`{interaction_id}`); never names, contact
 details, notes or messages.
 
 ## skills

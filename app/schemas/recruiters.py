@@ -108,3 +108,11 @@ class InteractionResponse(BaseModel):
     interaction_date: datetime
     next_follow_up: date | None
     created_at: datetime
+    extracted_actions: list["ExtractedAction"]  # found by local rules, never an LLM
+    confirmation_status: str  # none, pending, confirmed, dismissed
+
+
+class ExtractedAction(BaseModel):
+    type: str  # send_resume, schedule_call, share_details, apply, follow_up
+    due_date: date | None
+    evidence: str  # the sentence it was found in (stays local)

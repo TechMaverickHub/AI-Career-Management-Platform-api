@@ -55,6 +55,13 @@ def count(session: Session, filters: RecruiterFilters) -> int:
     return session.scalar(select(func.count()).select_from(_filtered(filters).subquery())) or 0
 
 
+def get_interaction(
+    session: Session, recruiter_id: str, interaction_id: str
+) -> RecruiterInteraction | None:
+    interaction = session.get(RecruiterInteraction, interaction_id)
+    return interaction if interaction and interaction.recruiter_id == recruiter_id else None
+
+
 def list_interactions(
     session: Session, recruiter_id: str, offset: int, limit: int
 ) -> Sequence[RecruiterInteraction]:

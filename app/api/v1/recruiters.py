@@ -86,3 +86,41 @@ def list_interactions(
     return success_response(
         [InteractionResponse.model_validate(i) for i in items], meta=page_meta(page, total)
     )
+
+
+INTERACTION_ACTIONS = "/{recruiter_id}/interactions/{interaction_id}/actions"
+
+
+@router.post(
+    f"{INTERACTION_ACTIONS}/confirm",
+    summary="Confirm the actions found in an interaction",
+    description=(
+        "Actions (send resume, schedule a call, share details, apply, follow up) are found by "
+        "local rules when an interaction is logged, never by an LLM. Confirming marks them "
+        "`confirmed` and, if the interaction has no follow-up date, sets it to the earliest "
+        "due date. Nothing contacts the recruiter. 409 unless `pending`; 404."
+    ),
+    responses=error_responses(401, 404, 409),
+)
+def confirm_actions(
+    recruiter_id: str, interaction_id: str, _: CurrentUser, db: DbSession
+) -> Envelope[InteractionResponse]:
+    interaction = service.decide_actions(db, recruiter_id, interaction_id, "confirmed")
+    return success_response(
+        InteractionResponse.model_validate(interaction), message="Actions confirmed."
+    )
+
+
+@router.post(
+    f"{INTERACTION_ACTIONS}/dismiss",
+    summary="Dismiss the actions found in an interaction",
+    description="Marks them `dismissed`; nothing else changes. 409 unless `pending`; 404.",
+    responses=error_responses(401, 404, 409),
+)
+def dismiss_actions(
+    recruiter_id: str, interaction_id: str, _: CurrentUser, db: DbSession
+) -> Envelope[InteractionResponse]:
+    interaction = service.decide_actions(db, recruiter_id, interaction_id, "dismissed")
+    return success_response(
+        InteractionResponse.model_validate(interaction), message="Actions dismissed."
+    )

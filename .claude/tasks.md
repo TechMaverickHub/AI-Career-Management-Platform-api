@@ -23,12 +23,12 @@ are the intended order and get their own task file when they come up.
 | 013 | [LLM provider abstraction, free-tier providers, structured output validation; `GET/PATCH /settings`, `/settings/providers`](tasks/013-llm-providers.md) | integrations/llm | P3 | ✅ Done; 601 tests passed; Groq (primary) + Ollama (fallback), `llm_service.generate_structured`, versioned prompts, provider settings and live status |
 | 014a | [LangGraph core: typed state, the assistant workflow, agent runs and audit, conversations; `assistant/chat`, `conversations`, `runs/{id}`](tasks/014a-langgraph-core.md) | agents | P3 | ✅ Done; 632 tests passed; langgraph 1.3.3, deterministic intents, sanitized context, validated cited answers |
 | 014b | [Career memory (`GET/PATCH assistant/memory`) and the approval pause for material memory changes (approval rows; resume as a linked run)](tasks/014b-career-memory.md) | agents | P3 | ✅ Done; 659 tests passed; assistant-proposed memories with quote check, pause/resume runs, decision handler table |
-| 015 | Specialised agents, split into 015a–015e (one per LLM feature) | agents | P3 | In progress |
+| 015 | Specialised agents, split into 015a–015e (one per LLM feature) | agents | P3 | ✅ Done (015a–015e) |
 | 015a | [Match explanation on request (`POST jobs/{id}/explain`; the LLM never changes the score)](tasks/015a-match-explanation.md) | agents | P3 | ✅ Done; 676 tests passed; cited-skill and number checks, shared agent execution |
 | 015b | [Learning roadmap (`GET learning/roadmap`, `POST learning/roadmap/generate`, adopt items)](tasks/015b-learning-roadmap.md) | agents | P3 | ✅ Done; 699 tests passed; deterministic gaps, gap-only items, adopt endpoint |
 | 015c | [Interview preparation (`POST interviews/{id}/prepare`, `GET interviews/{id}/preparation`)](tasks/015c-interview-prep.md) | agents | P3 | ✅ Done; 716 tests passed; notes never sent, skill-grounded focus areas, stored |
 | 015d | [Alternative profile-optimizer suggestion (`POST profile-optimizer/recommendations/{id}/alternative`)](tasks/015d-optimizer-alternative.md) | agents | P3 | ✅ Done; 734 tests passed; same evidence rules as rules-1.0, supersedes the pending one |
-| 015e | Recruiter-interaction actions (`extracted_actions`, `confirmation_status`) | agents | P3 | Not started |
+| 015e | [Recruiter-interaction actions (`extracted_actions`, `confirmation_status`, confirm/dismiss)](tasks/015e-recruiter-actions.md) | agents | P3 | ✅ Done; 759 tests passed; local rules only (private messages never reach an LLM) |
 | 016 | Job source adapters, deduplication, archiving | integrations/jobs | P4 | Not started |
 | 017 | Telegram adapter with sender verification; delivering notifications must sanitize their text (company and role names, see 010c) | integrations/telegram | P4 | Not started |
 | 018 | GitHub synchronisation, idempotent sync events, conflict resolution | synchronization | P4 | Not started |
