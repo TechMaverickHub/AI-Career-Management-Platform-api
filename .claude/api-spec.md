@@ -66,12 +66,12 @@ revoked). Protected routers depend on `CurrentUser` (`app/core/dependencies.py`)
 ## profile-optimizer
 | Method | Path | Notes | Task |
 |---|---|---|---|
-| POST | `profile-optimizer/evaluate` | Evaluate the profile and create recommendations | 012 |
-| GET | `profile-optimizer/recommendations` | Filters `status`, `section` | 012 |
-| GET | `profile-optimizer/recommendations/{id}` | Details with evidence and confidence | 012 |
-| POST | `profile-optimizer/recommendations/{id}/approve` | Approve; queues the update (one per day) | 012, 019 |
-| POST | `profile-optimizer/recommendations/{id}/reject` | Reject | 012 |
-| POST | `profile-optimizer/recommendations/{id}/edit` | Edit the suggestion; needs re-approval | 012 |
+| POST | `profile-optimizer/evaluate` | 200 `{created: [Recommendation], superseded, unchanged, missing_profile_fields}`. Evidence-only rules `rules-1.0`: `key_skills` (your skills, verified first, then by how many scored jobs matched them, then name; max 20; confidence = verified share) and `headline` (`{first target role} \| {n} years \| {up to 3 verified skills}`, ≤ 250 chars; needs a target role; confidence 50 + 25 experience + 25 verified skill). An identical pending suggestion is kept (`unchanged`), a different one supersedes it, one equal to the last approved content is not created. Empty career-profile fields are listed, not recommended | 012 ✅ |
+| GET | `profile-optimizer/recommendations` | Paginated, newest first; filters `status` (`pending|approved|rejected|superseded|expired`), `section` (`key_skills|headline|verified_skill`). Pending ones past `expires_at` turn `expired` | 012 ✅ |
+| GET | `profile-optimizer/recommendations/{id}` | Recommendation plus `decisions [{decision, edited_content, decided_at, decided_by}]` and `update {id, status, queued_at, created_at}` or null. 404 | 012 ✅ |
+| POST | `profile-optimizer/recommendations/{id}/approve` | Pending only (else 409 `CONFLICT`, `details[0].message` = current status). `key_skills`/`headline`: creates a queue item, `queued` if none was queued today (local day), else `approved` (waiting). `verified_skill`: applies `proposed_changes` to the skill (409 if the name is taken now, 404 if the skill is gone); nothing is queued. Nothing is sent to Naukri | 012 ✅, 019 |
+| POST | `profile-optimizer/recommendations/{id}/reject` | Pending only (409 otherwise) | 012 ✅ |
+| POST | `profile-optimizer/recommendations/{id}/edit` | `{suggested_content}` (1–2000 chars; headline ≤ 250 → 422). Replaces the suggestion, restarts the 14-day expiry, stays `pending` until approved. `verified_skill` → 409 | 012 ✅ |
 | POST | `profile-optimizer/recommendations/{id}/alternative` | Request an alternative suggestion | 015 |
 
 ## jobs
@@ -132,7 +132,7 @@ details, notes or messages.
 |---|---|---|---|
 | GET | `skills` | Paginated: `[{id, name, category, proficiency, verification_status, evidence_count, last_assessed_at, created_at, updated_at}]`. Filters `q` (name substring; `%`/`_` literal), `category` (exact, case-insensitive), `verification_status`. `sort` one of `name`, `updated_at`, `evidence_count`, `-` for descending, default `name` | 009 ✅ |
 | POST | `skills` | **201**. `name` (≤ 100; unique ignoring case and spacing, else 409 `CONFLICT`), optional `category` (≤ 50), `proficiency` `beginner\|intermediate\|advanced\|expert`. Starts `unverified` | 009 ✅ |
-| PATCH | `skills/{id}` | Partial. On a **verified** skill, a real change to `name` or `proficiency` → **409 `APPROVAL_REQUIRED`** (`details` name the field), nothing changes and `skill.change_blocked` is audited; `category` and unchanged values are fine. `verification_status` is not patchable (422). The approval path arrives with task 012. 404 | 009 ✅ |
+| PATCH | `skills/{id}` | Partial. On a **verified** skill, a real change to `name` or `proficiency` → **409 `APPROVAL_REQUIRED`** (`details` name the field), nothing changes and `skill.change_blocked` is audited; `category` and unchanged values are fine. Since 012 the refusal also creates (or reuses) a pending `verified_skill` recommendation, named by a second detail `{field: "recommendation_id", message: <id>}`; approving it applies the change. `verification_status` is not patchable (422). 404 | 009 ✅, 012 ✅ |
 | GET | `skills/gaps` | Market skill gaps | 011 |
 | POST | `skills/{id}/verify` | **201**. Evidence `{source_type: certificate\|project\|work_experience\|assessment\|publication\|other, source_reference? (≤ 500), evidence_description (1–2,000)}`; marks the skill `verified`. Returns the skill with `evidence[{id, source_type, source_reference, evidence_description, verified_at}]`. More evidence on a verified skill is allowed. 404 | 009 ✅ |
 
@@ -217,7 +217,7 @@ must sanitize).
 | `METHOD_NOT_ALLOWED` | 405 | Route exists but not for this method |
 | `CONFLICT` | 409 | Unique constraint, invalid state transition, or sync conflict |
 | `RATE_LIMITED` | 429 | Sensitive endpoint rate limit; `Retry-After` set |
-| `APPROVAL_REQUIRED` | 409 | A sensitive action was attempted without an approval. Used from task 009: material changes to a verified skill |
+| `APPROVAL_REQUIRED` | 409 | A sensitive action was attempted without an approval. Used from task 009: material changes to a verified skill; since 012 `details` also carry `recommendation_id`, the approval draft |
 | `PROVIDER_UNAVAILABLE` | 503 | LLM provider timeout or failure after retries (planned, task 013) |
 | `PROVIDER_QUOTA_EXCEEDED` | 503 | Free-tier quota used up; never falls back to paid usage (planned, task 013) |
 | `INTEGRATION_ERROR` | 502 | Telegram, GitHub or job source failure (planned, P4) |

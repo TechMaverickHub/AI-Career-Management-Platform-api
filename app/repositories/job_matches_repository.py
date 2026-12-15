@@ -12,6 +12,19 @@ def add(session: Session, row: JobMatchScore) -> None:
     session.flush()
 
 
+def latest_matched_skills(session: Session) -> list[list[str]]:
+    """The matched skills of each job's newest score (one list per scored job)."""
+    rows = session.execute(
+        select(JobMatchScore.job_id, JobMatchScore.matched_skills).order_by(
+            JobMatchScore.job_id, JobMatchScore.evaluated_at.desc(), JobMatchScore.id.desc()
+        )
+    ).all()
+    latest: dict[str, list[str]] = {}
+    for job_id, matched in rows:
+        latest.setdefault(job_id, matched)  # rows are newest first per job
+    return list(latest.values())
+
+
 def latest_overall_score() -> ScalarSelect[int]:
     """A correlated subquery: the newest overall score of the job in the enclosing query."""
     return (

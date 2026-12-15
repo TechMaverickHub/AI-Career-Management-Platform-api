@@ -12,6 +12,7 @@ from app.api.v1 import (
     jobs,
     learning,
     notifications,
+    profile_optimizer,
     recruiters,
     skills,
 )
@@ -33,3 +34,4 @@ api_router.include_router(skills.router)
 api_router.include_router(learning.router)
 api_router.include_router(interviews.router)
 api_router.include_router(notifications.router)
+api_router.include_router(profile_optimizer.router)

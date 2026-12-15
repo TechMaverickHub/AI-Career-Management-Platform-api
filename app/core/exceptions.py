@@ -78,15 +78,18 @@ class ConflictError(AppError):
 
 
 class ApprovalRequiredError(AppError):
-    """A sensitive change was attempted directly; it needs an approval (api-spec error table)."""
+    """A sensitive change was attempted directly; it needs an approval (api-spec error table).
 
-    def __init__(self, message: str, field: str, detail: str) -> None:
-        super().__init__(
-            "APPROVAL_REQUIRED",
-            message,
-            status_code=409,
-            details=[ErrorDetail(field=field, message=detail)],
-        )
+    With `recommendation_id`, a second detail names the approval draft that was created.
+    """
+
+    def __init__(
+        self, message: str, field: str, detail: str, recommendation_id: str | None = None
+    ) -> None:
+        details = [ErrorDetail(field=field, message=detail)]
+        if recommendation_id:
+            details.append(ErrorDetail(field="recommendation_id", message=recommendation_id))
+        super().__init__("APPROVAL_REQUIRED", message, status_code=409, details=details)
 
 
 class RateLimitedError(AppError):

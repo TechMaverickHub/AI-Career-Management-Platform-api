@@ -37,6 +37,10 @@ def get_by_key(session: Session, name_key: str) -> Skill | None:
     return session.scalar(select(Skill).where(Skill.name_key == name_key))
 
 
+def all_skills(session: Session) -> Sequence[Skill]:
+    return session.scalars(select(Skill).order_by(Skill.name_key)).all()
+
+
 def all_names(session: Session) -> Sequence[str]:
     return session.scalars(select(Skill.name).order_by(Skill.name_key)).all()
 

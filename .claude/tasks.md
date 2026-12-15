@@ -19,7 +19,7 @@ are the intended order and get their own task file when they come up.
 | 010b | [Interviews](tasks/010b-interviews.md) | interviews | P1 | ✅ Done; 425 tests passed; interviews per application, one per round, cascade with the application |
 | 010c | [Notifications (in-app)](tasks/010c-notifications.md) | notifications | P1 | ✅ Done; 439 tests passed; in-app notifications, mark read, idempotent reminder job (`send-reminders`) |
 | 011 | [Deterministic job matching engine and scores](tasks/011-job-matching.md) | jobs, utils | P2 | ✅ Done; 517 tests passed; scoring model 1.0, evaluate, recommendations, `min_score` and `match_score` sort |
-| 012 | Profile optimizer: recommendations, approvals, update queue states; the approval path for verified-skill changes, which 009 refuses with `APPROVAL_REQUIRED` | profile_optimizer | P2 | Not started |
+| 012 | [Profile optimizer: recommendations, approvals, update queue states; the approval path for verified-skill changes](tasks/012-profile-optimizer.md) | profile_optimizer | P2 | ✅ Done; 544 tests passed; evidence-only rules `rules-1.0` (key skills, headline, missing fields), approve/reject/edit, one queued update per day, verified-skill drafts |
 | 013 | LLM provider abstraction, free-tier providers, structured output validation; `GET/PATCH /settings`, `/settings/providers` | integrations/llm | P3 | Not started |
 | 014 | LangGraph core: typed state, orchestrator, approval pauses, agent audit | agents | P3 | Not started |
 | 015 | Specialised agents (profile, matching, resume, skills, learning, recruiter, interview, analytics); `GET/POST learning/roadmap` (moved from 010); the match `explanation` (011 leaves it null; the LLM never changes the score) | agents | P3 | Not started |

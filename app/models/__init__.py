@@ -11,6 +11,11 @@ from app.models.job import Job, JobSource
 from app.models.job_match import JobMatchScore
 from app.models.learning import LearningActivity
 from app.models.notification import Notification
+from app.models.profile_optimizer import (
+    ProfileApproval,
+    ProfileRecommendation,
+    ProfileUpdateQueueItem,
+)
 from app.models.recruiter import Recruiter, RecruiterInteraction
 from app.models.skill import Skill, SkillEvidence
 
@@ -26,7 +31,10 @@ __all__ = [
     "JobSource",
     "LearningActivity",
     "Notification",
+    "ProfileApproval",
+    "ProfileRecommendation",
     "ProfileSnapshot",
+    "ProfileUpdateQueueItem",
     "Recruiter",
     "RecruiterInteraction",
     "RevokedToken",

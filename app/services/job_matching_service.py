@@ -4,6 +4,8 @@ The score comes only from app/utils/scoring.py. The expected salary is read here
 memory and stored only as `salary_fit`: never as an amount, and never in the audit log.
 """
 
+from collections import Counter
+
 from sqlalchemy.orm import Session
 
 from app.models.career_profile import CareerProfile
@@ -13,6 +15,7 @@ from app.repositories import job_matches_repository as repository
 from app.services import audit_service, career_profile_service, job_service, skill_service
 from app.utils import scoring
 from app.utils.scoring import MatchInput
+from app.utils.skill_vocabulary import canonical_key
 
 
 def evaluate_job(session: Session, job_id: str) -> JobMatchScore:
@@ -46,6 +49,15 @@ def evaluate_job(session: Session, job_id: str) -> JobMatchScore:
     # The job's newest-first score list was loaded before this row existed.
     session.expire(job, ["match_scores"])
     return row
+
+
+def skill_demand(session: Session) -> Counter[str]:
+    """How many scored jobs list each skill as matched (latest score per job), by skill key."""
+    return Counter(
+        canonical_key(skill)
+        for matched in repository.latest_matched_skills(session)
+        for skill in set(matched)
+    )
 
 
 def _match_input(job: Job, profile: CareerProfile | None, session: Session) -> MatchInput:

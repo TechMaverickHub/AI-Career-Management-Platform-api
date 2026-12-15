@@ -52,7 +52,7 @@ only inside migrations (pragmas, indexes, batch rewrites).
   (original text), `created_at`, `updated_at`. One row (single user), created on first read.
 - **profile_snapshots**: `id`, `profile_version INT` unique, `sanitized_content JSON`
   (roles, experience, locations, company types, sanitized goals; no salaries),
-  `source` CHECK `manual|import` (`naukri` in task 019 and `optimizer` in task 012 extend it),
+  `source` CHECK `manual|import` (`naukri` in task 019 extends it; `optimizer` waits until a recommendation changes the career profile, which none in 012 does),
   `captured_at`. Written only when the sanitized content differs from the latest snapshot.
 
 ### audit (task 005, extended in 014)
@@ -155,15 +155,24 @@ only inside migrations (pragmas, indexes, batch rewrites).
 - **Reminder keys:** `follow_up:{application_id}:{next_follow_up}` and
   `interview:{interview_id}:{scheduled_at, UTC to the minute}`.
 
-### profile optimizer (tasks 012, 019)
-- **profile_recommendations**: `id`, `section`, `original_content`, `suggested_content`,
-  `reason`, `supporting_evidence JSON`, `confidence`, `status`, `prompt_version`, `created_at`,
-  `expires_at`.
-- **profile_approvals**: `id`, `recommendation_id FK`, `decision (approved|rejected|edited)`,
-  `edited_content`, `approved_at`, `decided_by (api|telegram)`.
-- **profile_update_queue**: `id`, `recommendation_id FK`, `idempotency_key unique`,
-  `approved_content`, `status` (the Naukri state machine in [architecture.md](architecture.md)),
-  `created_at`, `processed_at`, `failure_reason`. At most one item per day reaches `QUEUED`.
+### profile optimizer (task 012 ✅, migration 0013; 019 extends the queue)
+- **profile_recommendations**: `id`, `section` CHECK `key_skills|headline|verified_skill`,
+  `original_content` (null; for Naukri sections the last approved content), `suggested_content`,
+  `reason`, `supporting_evidence JSON`, `confidence` INT CHECK 0–100, `status` CHECK
+  `pending|approved|rejected|superseded|expired`, `prompt_version` (the rule set `rules-1.0` until
+  an LLM writes suggestions), `entity_type`, `entity_id` (indexed; the skill for
+  `verified_skill`), `proposed_changes JSON` (`{name?, proficiency?}` for `verified_skill`),
+  `created_at`, `updated_at`, `expires_at` (created or last edited + 14 days). At most one
+  `pending` per section (per skill for `verified_skill`): a different suggestion supersedes it.
+- **profile_approvals**: append-only decision history. `id`, `recommendation_id FK` CASCADE,
+  `decision` CHECK `approved|rejected|edited`, `edited_content`, `decided_at` (documented as
+  `approved_at`; renamed because it records every decision), `decided_by` CHECK `api|telegram`.
+- **profile_update_queue**: `id`, `recommendation_id FK` unique, `idempotency_key` unique
+  (`profile_update:{recommendation_id}`), `section` CHECK `key_skills|headline`,
+  `approved_content`, `status` CHECK holding every state of the Naukri state machine in
+  [architecture.md](architecture.md) in lower case, `queued_at` (indexed), `created_at`,
+  `processed_at`, `failure_reason`. At most one item per local day reaches `queued`; later
+  approvals wait as `approved` with `queued_at` null until 019/020 promote them.
 
 ### agents (tasks 014–015)
 - **agent_runs**: `id`, `agent_name`, `workflow_name`, `provider`, `model`, `prompt_version`,
