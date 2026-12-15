@@ -232,5 +232,6 @@ Do not assume requirements that are not documented.
 - Migrate: `uv run alembic upgrade head`
 - Check migrations: `uv run alembic check`
 - Create the user: `uv run python -m app.cli create-user --username <name>`
+- Telegram (017): `uv run python -m app.cli telegram-deliver` and `telegram-poll`
 - Test: `uv run pytest -q`
 - Lint: `uv run ruff check .` and `uv run ruff format --check .`

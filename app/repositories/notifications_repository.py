@@ -60,3 +60,16 @@ def mark_all_read(session: Session, read_at: datetime) -> int:
         update(Notification).where(Notification.read_at.is_(None)).values(read_at=read_at)
     )
     return result.rowcount
+
+
+def undelivered_to_telegram(session: Session, since: datetime) -> Sequence[Notification]:
+    """Unread notifications from `since` on that no Telegram digest has carried yet."""
+    return session.scalars(
+        select(Notification)
+        .where(
+            Notification.read_at.is_(None),
+            Notification.telegram_sent_at.is_(None),
+            Notification.created_at >= since,
+        )
+        .order_by(Notification.created_at)
+    ).all()

@@ -101,6 +101,18 @@ class ProviderUnavailableError(AppError):
         )
 
 
+class IntegrationError(AppError):
+    """An external service (Telegram, GitHub) failed. `details[0]` names it and the kind."""
+
+    def __init__(self, integration: str, kind: str) -> None:
+        super().__init__(
+            "INTEGRATION_ERROR",
+            f"{integration.capitalize()} could not complete the request.",
+            502,
+            details=[ErrorDetail(field=integration, message=kind)],
+        )
+
+
 class ProviderQuotaExceededError(AppError):
     """A free-tier quota is used up. The call stops: there is never a paid fallback."""
 

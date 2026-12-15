@@ -72,6 +72,8 @@ def configure_logging(level: str) -> None:
     root.setLevel(level.upper())
     # Our request log replaces uvicorn's plain-text access log.
     logging.getLogger("uvicorn.access").disabled = True
+    # httpx logs every request URL at INFO; a Telegram URL holds the bot token.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
 class RequestContextMiddleware:

@@ -27,6 +27,12 @@ class Settings(BaseSettings):
     ollama_base_url: str = "http://127.0.0.1:11434/v1"
     llm_timeout_seconds: float = 60.0
 
+    # Telegram (task 017): all three, or Telegram is not configured. Commands are accepted
+    # only from this user in this chat.
+    telegram_bot_token: SecretStr | None = None
+    telegram_chat_id: int | None = None
+    telegram_user_id: int | None = None
+
     @field_validator("jwt_secret_key")
     @classmethod
     def secret_is_long_enough(cls, value: SecretStr) -> SecretStr:

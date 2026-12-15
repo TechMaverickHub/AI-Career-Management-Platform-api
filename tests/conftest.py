@@ -95,6 +95,7 @@ def app(settings: Settings) -> FastAPI:
     # Fakes by default: no test may reach a real LLM provider (a local Ollama included).
     app.state.llm_providers = {name: FakeProvider(name) for name in PROVIDER_NAMES}
     app.state.job_sources = {name: FakeJobSource(name) for name in SOURCE_NAMES}
+    app.state.telegram = None  # tests that need it install a FakeTelegram link
     return app
 
 

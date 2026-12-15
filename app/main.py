@@ -18,6 +18,7 @@ from app.core.exceptions import register_exception_handlers
 from app.core.logging import REQUEST_ID_HEADER, RequestContextMiddleware, configure_logging
 from app.integrations.jobs.registry import build_job_sources
 from app.integrations.llm.registry import build_providers
+from app.integrations.telegram.client import build_telegram
 from app.services.auth_service import create_login_limiter
 
 
@@ -44,6 +45,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.login_limiter = create_login_limiter()
     app.state.llm_providers = build_providers(settings)
     app.state.job_sources = build_job_sources()
+    app.state.telegram = build_telegram(settings)  # None unless configured
 
     register_exception_handlers(app)
     # Middleware added last runs outermost: CORS wraps the request log and handled errors.

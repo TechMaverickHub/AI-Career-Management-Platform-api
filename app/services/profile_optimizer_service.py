@@ -86,20 +86,28 @@ def evaluate(session: Session) -> EvaluationResult:
     return EvaluationResult(created, superseded, unchanged, missing)
 
 
-def approve(session: Session, recommendation_id: str) -> ProfileRecommendation:
-    return _decide(session, recommendation_id, "approved")
+def approve(
+    session: Session, recommendation_id: str, decided_by: str = "api"
+) -> ProfileRecommendation:
+    return _decide(session, recommendation_id, "approved", decided_by)
 
 
-def reject(session: Session, recommendation_id: str) -> ProfileRecommendation:
-    return _decide(session, recommendation_id, "rejected")
+def reject(
+    session: Session, recommendation_id: str, decided_by: str = "api"
+) -> ProfileRecommendation:
+    return _decide(session, recommendation_id, "rejected", decided_by)
 
 
-def _decide(session: Session, recommendation_id: str, decision: str) -> ProfileRecommendation:
+def _decide(
+    session: Session, recommendation_id: str, decision: str, decided_by: str
+) -> ProfileRecommendation:
     recommendation = profile_recommendation_service.get_pending(session, recommendation_id)
     handler = _DECISION_HANDLERS.get(recommendation.section, _queue_naukri_update)
     handler(session, recommendation, decision)
     recommendation.status = decision
-    profile_recommendation_service.record_decision(session, recommendation, decision)
+    profile_recommendation_service.record_decision(
+        session, recommendation, decision, decided_by=decided_by
+    )
     session.commit()
     return recommendation
 

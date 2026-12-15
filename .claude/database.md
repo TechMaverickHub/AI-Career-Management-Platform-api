@@ -177,6 +177,8 @@ only inside migrations (pragmas, indexes, batch rewrites).
   - `entity_type`, `entity_id`: what it is about, with no FK, so a notification outlives its
     subject
   - `idempotency_key VARCHAR(200)` UNIQUE, nullable (null for one-offs)
+  - `telegram_sent_at` (017, migration `0021_telegram`): when a Telegram digest carried it;
+    each notification is sent once
   - `read_at`, `created_at` (indexed)
 - **Reminder keys:** `follow_up:{application_id}:{next_follow_up}` and
   `interview:{interview_id}:{scheduled_at, UTC to the minute}`.
@@ -224,6 +226,11 @@ only inside migrations (pragmas, indexes, batch rewrites).
   `sanitized_output_reference` (`conversation_messages:{id}`), `sources JSON`,
   `validation_result JSON`, `metadata JSON`, `timestamp`. References, not full prompts or
   answers.
+
+### telegram (task 017 ✅, migration `0021_telegram`)
+- **telegram_state**: one row. `id`, `update_offset INT` (default 0; the next `getUpdates`
+  offset, so each update is handled once), `last_polled_at`, `last_delivered_at`. No message
+  text, chat or user ids are stored (the ids live in `.env`).
 
 ### synchronisation (task 018)
 - **sync_events**: `id`, `entity_type`, `entity_id`, `operation`, `idempotency_key unique`,

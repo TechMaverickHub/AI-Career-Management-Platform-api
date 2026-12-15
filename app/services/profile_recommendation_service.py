@@ -111,10 +111,14 @@ def record_decision(
     recommendation: ProfileRecommendation,
     decision: str,
     edited_content: str | None = None,
+    decided_by: str = "api",
 ) -> None:
     session.add(
         ProfileApproval(
-            recommendation=recommendation, decision=decision, edited_content=edited_content
+            recommendation=recommendation,
+            decision=decision,
+            edited_content=edited_content,
+            decided_by=decided_by,
         )
     )
     record(session, recommendation, decision)

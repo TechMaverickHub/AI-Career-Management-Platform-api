@@ -61,6 +61,7 @@ _ERROR_DESCRIPTIONS = {
     409: "Conflict",
     422: "Validation error",
     429: "Too many attempts",
+    502: "External service failed",
     503: "Service unavailable",
 }
 

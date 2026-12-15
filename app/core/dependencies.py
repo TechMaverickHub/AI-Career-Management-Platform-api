@@ -13,6 +13,7 @@ from app.core.exceptions import NotAuthenticatedError
 from app.core.rate_limit import FailureRateLimiter
 from app.integrations.jobs.base import JobSourceAdapter
 from app.integrations.llm.base import LLMProvider
+from app.integrations.telegram.client import TelegramLink
 from app.services import auth_service
 from app.services.auth_service import AuthContext
 
@@ -42,6 +43,13 @@ def get_job_sources(request: Request) -> Mapping[str, JobSourceAdapter]:
 
 
 JobSources = Annotated[Mapping[str, JobSourceAdapter], Depends(get_job_sources)]
+
+
+def get_telegram(request: Request) -> TelegramLink | None:
+    return request.app.state.telegram
+
+
+Telegram = Annotated[TelegramLink | None, Depends(get_telegram)]
 
 
 def get_current_user(

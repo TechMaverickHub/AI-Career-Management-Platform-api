@@ -198,6 +198,18 @@ Each has an idempotency key, so reruns add nothing until the date moves. A run i
 audited. Reminder text names the company and role; it stays local (Telegram delivery, 017,
 must sanitize).
 
+## telegram
+Configured only in `.env`: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `TELEGRAM_USER_ID` (all
+three, else "not configured"). Official Bot API (`sendMessage`, `getUpdates` polling; no
+webhook, since the app has no public URL). CLI: `uv run python -m app.cli telegram-deliver`,
+`telegram-poll` (scheduled in task 020).
+
+| Method | Path | Notes | Task |
+|---|---|---|---|
+| GET | `telegram/status` | `{configured, last_polled_at, last_delivered_at}`. Never returns the token or ids | 017 ✅ |
+| POST | `telegram/deliver` | `{sent, notifications}`. One message with **counts only** (`Career reminders: 2 follow-ups due, 1 interview in the next 24 hours.` plus the number of pending approvals) for unread notifications of the last 7 days not sent before (`notifications.telegram_sent_at`). No company, role or recruiter text. Nothing to send → `sent: false`, no message. 409 `CONFLICT` if not configured; 502 `INTEGRATION_ERROR` (`details[0] {field: telegram, message: kind}`; reminders stay unsent). Audits `telegram.delivered` (`{notifications}`) | 017 ✅ |
+| POST | `telegram/poll` | `{received, accepted, ignored}`. Reads new updates once each (stored offset, committed before a command runs). **Sender verification**: acted on only if the chat id and sender id are the configured ones, the message is not forwarded and was sent in the last 10 minutes (1 minute of clock skew allowed); everything else is `ignored`. Commands: `/pending` (pending profile recommendations, up to 20: 8-character reference, section, and for `headline`/`key_skills`/`verified_skill` the suggestion through `sanitize_text`, first 200 characters; `career_memory` content is never sent), `/approve <ref>`, `/reject <ref>` (same rules as the API, `decided_by: telegram`; a Naukri section only joins the update queue), `/help`; anything else gets the help. 409 if not configured; 502 on a Telegram failure (a decision already made stands). Audits `telegram.polled` (`{received, accepted, ignored, commands}`) | 017 ✅ |
+
 ## sync
 | Method | Path | Notes | Task |
 |---|---|---|---|
@@ -230,7 +242,7 @@ must sanitize).
 | `APPROVAL_REQUIRED` | 409 | A sensitive action was attempted without an approval. Used from task 009: material changes to a verified skill; since 012 `details` also carry `recommendation_id`, the approval draft |
 | `PROVIDER_UNAVAILABLE` | 503 | Every allowed LLM provider failed after its retry and the fallback (task 013; raised by `llm_service`, used by the agents from 014) |
 | `PROVIDER_QUOTA_EXCEEDED` | 503 | A provider returned 429 (free-tier rate limit or quota); the call stops, `details[0]` names the provider. Never falls back to paid usage (task 013) |
-| `INTEGRATION_ERROR` | 502 | Telegram or GitHub failure (planned, P4). Job source failures happen in the background and are recorded on the collection run and the feed instead (016) |
+| `INTEGRATION_ERROR` | 502 | Telegram (017) or GitHub (018) failure; `details[0]` `{field: integration, message: kind}` (Telegram kinds: `unauthorized`, `rate_limited`, `rejected`, `unavailable`, `malformed`). Job source failures happen in the background and are recorded on the collection run and the feed instead (016) |
 | `DATABASE_UNAVAILABLE` | 503 | The database cannot be reached (health check; task 002) |
 | `DATABASE_ERROR` | 500 | Unexpected database failure (logged with request id) |
 | `INTERNAL_ERROR` | 500 | Anything unhandled (logged with request id) |

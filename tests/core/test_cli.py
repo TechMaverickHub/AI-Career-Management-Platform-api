@@ -51,3 +51,11 @@ def test_create_user_rejects_bad_input(
 
     assert code == 1
     assert db_session.scalars(select(User)).first() is None
+
+
+@pytest.mark.parametrize("command", ["telegram-deliver", "telegram-poll"])
+def test_telegram_commands_need_configuration(
+    settings: Settings, capsys: pytest.CaptureFixture[str], command: str
+) -> None:
+    assert main([command], settings) == 1
+    assert "not configured" in capsys.readouterr().err

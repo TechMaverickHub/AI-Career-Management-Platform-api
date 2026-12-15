@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from app.integrations.jobs.base import CollectedJob, JobSourceError
 from app.integrations.llm.base import LLMRequest, LLMResponse, ProviderHealth
 from app.integrations.llm.errors import ProviderError
+from app.integrations.telegram.client import IncomingMessage, TelegramError
 
 
 @dataclass
@@ -43,3 +44,26 @@ class FakeJobSource:
         if isinstance(postings, JobSourceError):
             raise postings
         return list(postings)
+
+
+@dataclass
+class FakeTelegram:
+    """Records sent messages; returns queued updates from the requested offset on. An error
+    in `fail_send` or `fail_updates` is raised instead."""
+
+    updates: list[IncomingMessage] = field(default_factory=list)
+    sent: list[tuple[int, str]] = field(default_factory=list)
+    offsets: list[int] = field(default_factory=list)
+    fail_send: TelegramError | None = None
+    fail_updates: TelegramError | None = None
+
+    def send_message(self, chat_id: int, text: str) -> None:
+        if self.fail_send is not None:
+            raise self.fail_send
+        self.sent.append((chat_id, text))
+
+    def get_updates(self, offset: int) -> list[IncomingMessage]:
+        self.offsets.append(offset)
+        if self.fail_updates is not None:
+            raise self.fail_updates
+        return [update for update in self.updates if update.update_id >= offset]

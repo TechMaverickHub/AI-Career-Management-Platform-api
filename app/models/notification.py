@@ -37,4 +37,6 @@ class Notification(Base):
     # Unique: a rerun of a scheduled job finds the key and creates nothing. Null for one-offs.
     idempotency_key: Mapped[str | None] = mapped_column(String(200), unique=True)
     read_at: Mapped[datetime | None]
+    # Put in a Telegram digest (017); each notification is sent once.
+    telegram_sent_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = mapped_column(default=utc_now, index=True)
