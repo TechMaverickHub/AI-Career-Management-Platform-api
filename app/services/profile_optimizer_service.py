@@ -205,7 +205,7 @@ def search_recommendations(
 
 def _queue_update(session: Session, recommendation: ProfileRecommendation) -> None:
     """Queue the approved content, unless an update was already queued today."""
-    queue_now = repository.queued_since(session, _local_midnight()) == 0
+    queue_now = repository.queued_since(session, local_midnight()) == 0
     item = ProfileUpdateQueueItem(
         recommendation=recommendation,
         idempotency_key=f"profile_update:{recommendation.id}",
@@ -225,7 +225,7 @@ def _queue_update(session: Session, recommendation: ProfileRecommendation) -> No
     )
 
 
-def _local_midnight() -> datetime:
+def local_midnight() -> datetime:
     # "One update per day" means the user's day; the API runs on the user's machine.
     return (
         datetime.now()

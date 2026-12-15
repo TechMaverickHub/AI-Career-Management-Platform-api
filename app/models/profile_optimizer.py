@@ -116,3 +116,27 @@ class ProfileUpdateQueueItem(Base):
     failure_reason: Mapped[str | None] = mapped_column(String(500))
 
     recommendation: Mapped[ProfileRecommendation] = relationship(back_populates="update")
+    verifications: Mapped[list["ProfileUpdateVerification"]] = relationship(
+        back_populates="update",
+        cascade="all, delete-orphan",
+        order_by="ProfileUpdateVerification.created_at",
+    )
+
+
+class ProfileUpdateVerification(Base):
+    """What the helper saw after the user saved (019). Metadata only: the screenshot stays on
+    the user's machine; its hash and file name identify it."""
+
+    __tablename__ = "profile_update_verifications"
+
+    id: Mapped[UUIDPk]
+    update_id: Mapped[str] = mapped_column(
+        ForeignKey("profile_update_queue.id", ondelete="CASCADE"), index=True
+    )
+    screenshot_sha256: Mapped[str] = mapped_column(String(64))
+    screenshot_ref: Mapped[str | None] = mapped_column(String(500))
+    content_matched: Mapped[bool]
+    captured_at: Mapped[datetime]
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+    update: Mapped[ProfileUpdateQueueItem] = relationship(back_populates="verifications")

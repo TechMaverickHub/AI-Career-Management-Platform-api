@@ -73,6 +73,19 @@ revoked). Protected routers depend on `CurrentUser` (`app/core/dependencies.py`)
 | POST | `profile-optimizer/recommendations/{id}/reject` | Pending only (409 otherwise) | 012 ✅ |
 | POST | `profile-optimizer/recommendations/{id}/edit` | `{suggested_content}` (1–2000 chars; headline ≤ 250 → 422). Replaces the suggestion, restarts the 14-day expiry, stays `pending` until approved. `verified_skill` and `career_memory` (structured changes) → 409 | 012 ✅, 014b ✅ |
 | POST | `profile-optimizer/recommendations/{id}/alternative` | **201**, `RecommendationDetail`. The LLM writes a different headline or key-skills list under the `rules-1.0` evidence rules: a headline names only verified skills, target roles and the experience figure (every number from the facts, ≤ 250 chars); key skills are only your skills (1–20, no repeats, your spelling). Must differ from the current text. The result is a new pending recommendation (`prompt_version` `profile_alternative/v1`, the original's confidence, evidence + `{alternative_to, run_id}`) that supersedes this one. Facts: section, current text, target roles, experience, skills with verified flag and job demand (no salary, no goals). Agent run `profile`/`alternative`. Only pending `headline`/`key_skills` (409, `details[0].message` = status or section); 404; 503 with `run_id` leaves it pending | 015d ✅ |
+| GET | `profile-optimizer/updates` | The Naukri update queue, paginated, newest first; filter `status` (any state below). `[UpdateResponse]`: `{id, recommendation_id, section, approved_content, status, queued_at, created_at, processed_at, failure_reason, verifications [{id, screenshot_sha256, screenshot_ref, content_matched, captured_at, created_at}]}` | 019 ✅ |
+| GET | `profile-optimizer/updates/next` | For the Windows helper. Expires `approved`/`queued` updates approved more than 14 days ago (`expired`), promotes the oldest `approved` to `queued` if nothing was queued today (local day) and nothing is in progress, and returns the oldest `queued` update or `data: null` | 019 ✅ |
+| GET | `profile-optimizer/updates/{id}` | One update. 404 | 019 ✅ |
+| POST | `profile-optimizer/updates/{id}/start` | Helper claims it: `queued` → `local_revalidation` (atomic; a second claim is 409), then revalidated: `stale` if the recommendation is no longer approved or a newer approved update for the section is alive; `expired` if approved more than 14 days ago | 019 ✅ |
+| POST | `profile-optimizer/updates/{id}/filled` | Helper put the content in the form (never Save): `local_revalidation` → `ready_for_review` | 019 ✅ |
+| POST | `profile-optimizer/updates/{id}/saved` | The **user** clicked Save on Naukri: `ready_for_review` → `user_saved` | 019 ✅ |
+| POST | `profile-optimizer/updates/{id}/verification` | **201**. `{screenshot_sha256 (64 lowercase hex), screenshot_ref? (≤ 500, a local file name), content_matched, captured_at (offset required)}`: `user_saved` → `verified`, or `failed` on a mismatch. Metadata only; no image is accepted (the screenshot stays on the machine) | 019 ✅ |
+| POST | `profile-optimizer/updates/{id}/challenge` | `{kind: captcha\|otp\|login\|unexpected}`: in progress (`local_revalidation`, `ready_for_review`, `user_saved`) → `manual_action_required`; the update is kept and a high-priority `naukri_action_required` notification is created. Never bypassed | 019 ✅ |
+| POST | `profile-optimizer/updates/{id}/fail` | `{reason}` (sanitized, ≤ 500 kept): in progress → `failed` | 019 ✅ |
+| POST | `profile-optimizer/updates/{id}/retry` | `manual_action_required` or `failed` → `queued` (`queued_at` now, reason cleared) | 019 ✅ |
+| POST | `profile-optimizer/updates/{id}/cancel` | `approved`, `queued`, `ready_for_review` or `manual_action_required` → `rejected` | 019 ✅ |
+
+Every queue action other than those listed for a status is 409 `CONFLICT` (`details[0].message` = current status); 404 for an unknown id. Each move is audited as `profile_update.transitioned` (`{from, to, action}`). `verified`, `rejected`, `stale`, `expired` are final. Nothing calls Naukri.
 
 ## jobs
 | Method | Path | Notes | Task |
@@ -183,7 +196,7 @@ Audit events: `interview.created` (`{interview_type, round}`), `interview.update
 ## notifications
 | Method | Path | Notes | Task |
 |---|---|---|---|
-| GET | `notifications` | Paginated, newest first (`created_at` desc, then id; no `sort`): `[{id, notification_type, title, message, priority, channel, entity_type, entity_id, read_at, created_at}]`. Filters `read` (true/false), `priority` `low\|normal\|high`, `notification_type` `follow_up_due\|interview_upcoming` | 010c ✅ |
+| GET | `notifications` | Paginated, newest first (`created_at` desc, then id; no `sort`): `[{id, notification_type, title, message, priority, channel, entity_type, entity_id, read_at, created_at}]`. Filters `read` (true/false), `priority` `low\|normal\|high`, `notification_type` `follow_up_due\|interview_upcoming\|naukri_action_required` (019) | 010c ✅ |
 | PATCH | `notifications/{id}/read` | Sets `read_at` once; a retry keeps the first time. Returns the notification. 404 | 010c ✅ |
 | POST | `notifications/read-all` | Marks every unread notification read; `data: {updated}` | 010c ✅ |
 

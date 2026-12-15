@@ -169,7 +169,8 @@ only inside migrations (pragmas, indexes, batch rewrites).
 ### notifications (task 010c ✅, migration `0011_notifications`)
 - **notifications**:
   - `id`
-  - `notification_type` CHECK `follow_up_due|interview_upcoming`; later producers add types in
+  - `notification_type` CHECK `follow_up_due|interview_upcoming|naukri_action_required`
+    (`naukri_action_required` added in 019, migration `0023`); later producers add types in
     their own migrations
   - `title VARCHAR(200)`, `message VARCHAR(1000)`
   - `priority` CHECK `low|normal|high` (default `normal`)
@@ -201,7 +202,12 @@ only inside migrations (pragmas, indexes, batch rewrites).
   `approved_content`, `status` CHECK holding every state of the Naukri state machine in
   [architecture.md](architecture.md) in lower case, `queued_at` (indexed), `created_at`,
   `processed_at`, `failure_reason`. At most one item per local day reaches `queued`; later
-  approvals wait as `approved` with `queued_at` null until 019/020 promote them.
+  approvals wait as `approved` with `queued_at` null until `GET profile-optimizer/updates/next`
+  promotes one (019). Transitions: [tasks/019-naukri-update-queue.md](tasks/019-naukri-update-queue.md).
+- **profile_update_verifications** (019, migration `0023_naukri_update_verifications`): `id`,
+  `update_id FK profile_update_queue` CASCADE (indexed), `screenshot_sha256 VARCHAR(64)`,
+  `screenshot_ref VARCHAR(500)` (a local file name; the image never reaches the API),
+  `content_matched BOOLEAN`, `captured_at`, `created_at`.
 
 ### agents (task 014a ✅, migration 0015; memory 014b ✅, migration 0016)
 - **conversations**: `id`, `title` (first 80 characters of the first message), `created_at`,

@@ -9,7 +9,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, UUIDPk, enum_check, utc_now
 
-NotificationType = Literal["follow_up_due", "interview_upcoming"]
+NotificationType = Literal["follow_up_due", "interview_upcoming", "naukri_action_required"]
 NOTIFICATION_TYPES: tuple[str, ...] = get_args(NotificationType)
 Priority = Literal["low", "normal", "high"]
 PRIORITIES: tuple[str, ...] = get_args(Priority)

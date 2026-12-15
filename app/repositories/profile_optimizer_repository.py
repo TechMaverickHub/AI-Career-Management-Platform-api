@@ -95,3 +95,80 @@ def updates_with_status(
         .where(ProfileUpdateQueueItem.status.in_(statuses))
         .order_by(ProfileUpdateQueueItem.created_at, ProfileUpdateQueueItem.id)
     ).all()
+
+
+def get_update(session: Session, update_id: str) -> ProfileUpdateQueueItem | None:
+    return session.get(ProfileUpdateQueueItem, update_id)
+
+
+def transition_update(
+    session: Session, update_id: str, from_statuses: Sequence[str], to_status: str
+) -> bool:
+    """Move the item only if it is still in one of `from_statuses`: one atomic UPDATE, so
+    two helper processes cannot both claim it."""
+    result = session.execute(
+        update(ProfileUpdateQueueItem)
+        .where(
+            ProfileUpdateQueueItem.id == update_id,
+            ProfileUpdateQueueItem.status.in_(from_statuses),
+        )
+        .values(status=to_status)
+        .execution_options(synchronize_session=False)
+    )
+    return result.rowcount == 1
+
+
+def oldest_update(session: Session, status: str) -> ProfileUpdateQueueItem | None:
+    return session.scalar(
+        select(ProfileUpdateQueueItem)
+        .where(ProfileUpdateQueueItem.status == status)
+        .order_by(ProfileUpdateQueueItem.created_at, ProfileUpdateQueueItem.id)
+        .limit(1)
+    )
+
+
+def count_updates_in(session: Session, statuses: Sequence[str]) -> int:
+    query = select(func.count()).where(ProfileUpdateQueueItem.status.in_(statuses))
+    return session.scalar(query) or 0
+
+
+def newer_update_exists(
+    session: Session, item: ProfileUpdateQueueItem, dead_statuses: Sequence[str]
+) -> bool:
+    """A later approved update for the same section that is still alive."""
+    query = select(ProfileUpdateQueueItem.id).where(
+        ProfileUpdateQueueItem.section == item.section,
+        ProfileUpdateQueueItem.id != item.id,
+        ProfileUpdateQueueItem.created_at > item.created_at,
+        ProfileUpdateQueueItem.status.not_in(dead_statuses),
+    )
+    return session.scalar(query.limit(1)) is not None
+
+
+def updates_created_before(
+    session: Session, before: datetime, statuses: Sequence[str]
+) -> Sequence[ProfileUpdateQueueItem]:
+    return session.scalars(
+        select(ProfileUpdateQueueItem).where(
+            ProfileUpdateQueueItem.created_at < before,
+            ProfileUpdateQueueItem.status.in_(statuses),
+        )
+    ).all()
+
+
+def search_updates(
+    session: Session, status: str | None, offset: int, limit: int
+) -> Sequence[ProfileUpdateQueueItem]:
+    query = _updates(status).order_by(
+        ProfileUpdateQueueItem.created_at.desc(), ProfileUpdateQueueItem.id
+    )
+    return session.scalars(query.offset(offset).limit(limit)).all()
+
+
+def count_updates(session: Session, status: str | None) -> int:
+    return session.scalar(select(func.count()).select_from(_updates(status).subquery())) or 0
+
+
+def _updates(status: str | None) -> Select[tuple[ProfileUpdateQueueItem]]:
+    query = select(ProfileUpdateQueueItem)
+    return query.where(ProfileUpdateQueueItem.status == status) if status else query

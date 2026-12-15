@@ -21,6 +21,7 @@ from app.models.profile_optimizer import (
     ProfileApproval,
     ProfileRecommendation,
     ProfileUpdateQueueItem,
+    ProfileUpdateVerification,
 )
 from app.models.recruiter import Recruiter, RecruiterInteraction
 from app.models.skill import Skill, SkillEvidence
@@ -53,6 +54,7 @@ __all__ = [
     "ProfileRecommendation",
     "ProfileSnapshot",
     "ProfileUpdateQueueItem",
+    "ProfileUpdateVerification",
     "Recruiter",
     "RecruiterInteraction",
     "RevokedToken",
