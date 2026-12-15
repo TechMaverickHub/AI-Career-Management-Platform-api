@@ -201,7 +201,7 @@ Audit events: `interview.created` (`{interview_type, round}`), `interview.update
 | POST | `notifications/read-all` | Marks every unread notification read; `data: {updated}` | 010c ✅ |
 
 There is no create endpoint: the system creates notifications. The reminder job
-(`uv run python -m app.cli send-reminders`, scheduled in task 020) adds:
+(`uv run python -m app.cli send-reminders`, scheduled daily at 09:30 and at logon by task 020) adds:
 - `follow_up_due` (priority `normal`): open applications whose `next_follow_up` is today or
   earlier.
 - `interview_upcoming` (priority `high`): interviews in the next 24 hours.

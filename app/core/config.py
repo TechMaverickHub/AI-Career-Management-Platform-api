@@ -2,7 +2,7 @@
 
 from functools import lru_cache
 
-from pydantic import SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 MIN_SECRET_LENGTH = 32
@@ -38,6 +38,10 @@ class Settings(BaseSettings):
     github_sync_repo: str | None = None
     github_sync_branch: str = "main"
     github_token_credential: str = "ai-career-platform/github"
+
+    # Backups (task 020): verified copies of the SQLite file; the newest `backup_keep` stay.
+    backup_dir: str = "./data/backups"
+    backup_keep: int = Field(8, ge=1, le=100)
 
     @field_validator("jwt_secret_key")
     @classmethod

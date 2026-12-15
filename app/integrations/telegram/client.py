@@ -65,8 +65,10 @@ class TelegramClient:
     def _call(self, method: str, body: dict[str, Any]) -> Any:
         try:
             response = self._client.post(method, json=body)
-        except httpx.HTTPError as exc:
-            raise TelegramError("unavailable", "Telegram could not be reached.") from exc
+        except httpx.HTTPError:
+            # `from None`: the httpx error carries the request, whose URL holds the bot token;
+            # a chained traceback in a log would print it (security review, 020).
+            raise TelegramError("unavailable", "Telegram could not be reached.") from None
         try:
             payload = response.json()
         except ValueError as exc:

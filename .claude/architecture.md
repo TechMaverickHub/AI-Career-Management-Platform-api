@@ -14,7 +14,7 @@
 | AI orchestration | LangGraph 1.3 (from task 014a), sync `StateGraph` with a TypedDict state; LangSmith tracing forced off; approval pauses are approval rows, not checkpoints (014a decision) | Typed state, parallel and sequential nodes, human approval pauses |
 | LLM access | One OpenAI-compatible httpx adapter behind `LLMProvider`; Groq free plan (primary) and local Ollama (fallback), chosen in [task 013](tasks/013-llm-providers.md) | Replaceable providers; no SDKs; no paid provider registered |
 | Browser automation | Playwright, owned by the separate Windows helper | The API never drives a browser inside a request |
-| Scheduling | APScheduler or Windows Task Scheduler (decided in task 020) | Local workflows |
+| Scheduling | Windows Task Scheduler running CLI jobs (`app/workflows/jobs.py`, `scripts/register-scheduled-tasks.ps1`; decided in task 020) | Runs with or without the API, survives reboots, catches up missed runs, no in-process scheduler or new package |
 | Logging | stdlib `logging`, JSON formatter, redaction filter | Structured records with no secrets or personal data |
 | Tests | pytest + FastAPI `TestClient` against a temporary SQLite file | Real SQL behaviour; no live LLM or network |
 | Lint / format | ruff | One tool |

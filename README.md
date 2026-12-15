@@ -40,6 +40,22 @@ migrations to real data.
 The API binds to `127.0.0.1` only. Exposing it on a network needs a separately reviewed
 security design.
 
+## Scheduled jobs and backups
+
+Recurring work runs as CLI jobs, each safe to rerun (`uv run python -m app.cli --help`):
+`send-reminders`, `collect-jobs`, `telegram-deliver`, `telegram-poll`, `github-sync`,
+`backup`. Register them in Windows Task Scheduler (run it yourself; add `-Telegram` /
+`-GitHub` once those are configured in `.env`, `-Unregister` to remove them):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\register-scheduled-tasks.ps1
+```
+
+`backup` writes a verified copy to `data/backups/career-<UTC time>.db` and keeps the newest
+`BACKUP_KEEP` (8). To restore: stop the API, copy a backup over `data/career.db`, start the
+API. See [.claude/tasks/020-hardening.md](.claude/tasks/020-hardening.md) and
+[.claude/security-review.md](.claude/security-review.md).
+
 ## Conventions
 
 Every response uses one envelope:
