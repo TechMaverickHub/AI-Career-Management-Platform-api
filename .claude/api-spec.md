@@ -163,12 +163,12 @@ Audit events: `interview.created` (`{interview_type, round}`), `interview.update
 ## assistant
 | Method | Path | Notes | Task |
 |---|---|---|---|
-| POST | `assistant/chat` | Submit a message; runs the orchestrator | 014 |
-| GET | `assistant/conversations` | List | 014 |
-| GET | `assistant/conversations/{id}` | History | 014 |
-| GET | `assistant/runs/{id}` | Agent run details and audit trail | 014 |
-| GET | `assistant/memory` | Structured career memory | 014 |
-| PATCH | `assistant/memory/{id}` | Update memory; material changes need approval | 014 |
+| POST | `assistant/chat` | `{message (1–4000, trimmed), conversation_id?}` (omit to start one; unknown → 404). Runs the `assistant_chat` workflow: deterministic intent → sanitized context sections → validated LLM answer. 200 `{conversation_id, run_id, intent, sources[], message: {id, role, content, agent_run_id, created_at}}`; `sources` are context sections the answer cites (only sections actually sent; anything else is rejected and retried). Only the sanitized current question and context leave the machine: no history, salaries, recruiters or contact details. Provider failure → 503 `PROVIDER_UNAVAILABLE`/`PROVIDER_QUOTA_EXCEEDED` with a `run_id` detail; the question and the failed run are kept | 014a ✅ |
+| GET | `assistant/conversations` | Paginated, most recently active first: `[{id, title (first 80 chars of the first message), message_count, created_at, updated_at}]` | 014a ✅ |
+| GET | `assistant/conversations/{id}` | `{id, title, created_at, updated_at, messages: [...]}` oldest first. 404 | 014a ✅ |
+| GET | `assistant/runs/{id}` | `{id, conversation_id, agent_name, workflow_name, provider, model, prompt_version, status: running\|completed\|failed\|awaiting_approval, intent, confidence (null), started_at, completed_at, error_summary (error code), audit_logs: [{event_type, sanitized_input_reference, sanitized_output_reference, sources, validation_result, metadata, timestamp}]}`. Audit rows hold references (`conversation_messages:{id}`), never text. 404 | 014a ✅ |
+| GET | `assistant/memory` | Structured career memory | 014b |
+| PATCH | `assistant/memory/{id}` | Update memory; material changes need approval | 014b |
 
 ## notifications
 | Method | Path | Notes | Task |

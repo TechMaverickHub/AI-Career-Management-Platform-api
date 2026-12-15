@@ -179,13 +179,21 @@ only inside migrations (pragmas, indexes, batch rewrites).
   `processed_at`, `failure_reason`. At most one item per local day reaches `queued`; later
   approvals wait as `approved` with `queued_at` null until 019/020 promote them.
 
-### agents (tasks 014–015)
-- **agent_runs**: `id`, `agent_name`, `workflow_name`, `provider`, `model`, `prompt_version`,
-  `status`, `confidence`, `started_at`, `completed_at`, `error_summary`.
-- **agent_audit_logs**: `id`, `agent_run_id FK`, `event_type`, `sanitized_input_reference`,
-  `sanitized_output_reference`, `sources JSON`, `validation_result JSON`, `metadata JSON`,
-  `timestamp`. References, not full prompts or answers.
-- Conversations and memory tables are designed in task 014.
+### agents (task 014a ✅, migration 0015; memory in 014b)
+- **conversations**: `id`, `title` (first 80 characters of the first message), `created_at`,
+  `updated_at` (latest message). Stored locally only.
+- **conversation_messages**: `id`, `conversation_id FK` CASCADE, `role` CHECK `user|assistant`,
+  `content TEXT` (as typed; never sent to an LLM except the current question, sanitized),
+  `agent_run_id FK` SET NULL, `created_at`.
+- **agent_runs**: `id`, `conversation_id FK` SET NULL (indexed), `agent_name`, `workflow_name`,
+  `provider`, `model`, `prompt_version` (`{prompt_id}/{version}`), `status` CHECK
+  `running|completed|failed|awaiting_approval`, `intent`, `confidence` (null until a
+  deterministic basis exists), `started_at`, `completed_at`, `error_summary` (the error code).
+- **agent_audit_logs**: `id`, `agent_run_id FK` CASCADE, `event_type` (`run.started`,
+  `node.<name>`, `run.completed`, `run.failed`), `sanitized_input_reference`,
+  `sanitized_output_reference` (`conversation_messages:{id}`), `sources JSON`,
+  `validation_result JSON`, `metadata JSON`, `timestamp`. References, not full prompts or
+  answers.
 
 ### synchronisation (task 018)
 - **sync_events**: `id`, `entity_type`, `entity_id`, `operation`, `idempotency_key unique`,

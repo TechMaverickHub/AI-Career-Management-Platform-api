@@ -11,7 +11,7 @@
 | ORM / migrations | SQLAlchemy 2.0 (sync) + Alembic (`render_as_batch=True`) | SQLite cannot `ALTER` most things; batch mode rewrites the table |
 | Auth | JWT bearer (`PyJWT`), passwords hashed with `pwdlib[argon2]` | Fits a separate React client and the OpenAPI contract |
 | HTTP client | `httpx` | Integrations and API tests |
-| AI orchestration | LangGraph (from task 014) | Typed state, parallel and sequential nodes, human approval pauses |
+| AI orchestration | LangGraph 1.3 (from task 014a), sync `StateGraph` with a TypedDict state; LangSmith tracing forced off; approval pauses are approval rows, not checkpoints (014a decision) | Typed state, parallel and sequential nodes, human approval pauses |
 | LLM access | One OpenAI-compatible httpx adapter behind `LLMProvider`; Groq free plan (primary) and local Ollama (fallback), chosen in [task 013](tasks/013-llm-providers.md) | Replaceable providers; no SDKs; no paid provider registered |
 | Browser automation | Playwright, owned by the separate Windows helper | The API never drives a browser inside a request |
 | Scheduling | APScheduler or Windows Task Scheduler (decided in task 020) | Local workflows |

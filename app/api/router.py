@@ -4,6 +4,7 @@ from fastapi import APIRouter
 
 from app.api.v1 import (
     applications,
+    assistant,
     auth,
     career_profile,
     dashboard,
@@ -37,3 +38,4 @@ api_router.include_router(interviews.router)
 api_router.include_router(notifications.router)
 api_router.include_router(profile_optimizer.router)
 api_router.include_router(settings.router)
+api_router.include_router(assistant.router)

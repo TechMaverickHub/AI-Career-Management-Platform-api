@@ -14,6 +14,7 @@ Policy (coding-standards.md "AI", architecture.md "Reliability"):
 import time
 from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Any
 
 from pydantic import BaseModel, ValidationError
 from sqlalchemy.orm import Session
@@ -40,6 +41,8 @@ class _Call:
     prompt: Prompt
     user_message: str
     output_model: type[BaseModel]
+    # Passed to the output model's validators, e.g. the context sections a reply may cite.
+    validation_context: dict[str, Any] | None
 
 
 def generate_structured[T: BaseModel](
@@ -48,9 +51,10 @@ def generate_structured[T: BaseModel](
     prompt: Prompt,
     variables: dict[str, str],
     output_model: type[T],
+    validation_context: dict[str, Any] | None = None,
 ) -> StructuredResult[T]:
     settings = settings_service.get_or_create(session)
-    call = _Call(prompt, prompt.render(variables), output_model)
+    call = _Call(prompt, prompt.render(variables), output_model, validation_context)
     try:
         for name in settings_service.provider_order(settings):
             model = settings_service.model_for(settings, name)
@@ -93,7 +97,9 @@ def _attempt(
     result: StructuredResult[BaseModel] | None = None
     try:
         response = provider.generate(request)
-        value = call.output_model.model_validate_json(response.content)
+        value = call.output_model.model_validate_json(
+            response.content, context=call.validation_context
+        )
         outcome, result = "ok", StructuredResult(value, provider.name, response.model)
     except ProviderError as exc:
         outcome = exc.kind
