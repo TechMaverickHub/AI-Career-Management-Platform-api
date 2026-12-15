@@ -13,7 +13,7 @@ class UncertaintyItem(BaseModel):
 
 
 class MatchScoreResponse(BaseModel):
-    """A deterministic score. `explanation` stays null until the explanation agent exists."""
+    """A deterministic score. `explanation` is null until `POST jobs/{id}/explain`."""
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -39,3 +39,8 @@ class MatchScoreResponse(BaseModel):
     def band(self) -> Band:
         """80-100 strong, 60-79 suitable, below 60 secondary."""
         return band(self.overall_score)
+
+
+class ExplanationResponse(BaseModel):
+    run_id: str  # the agent run, with its step audit at GET /assistant/runs/{id}
+    score: MatchScoreResponse

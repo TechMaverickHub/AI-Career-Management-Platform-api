@@ -1,18 +1,33 @@
 """Evaluating a job: gather the stored facts, score them deterministically, keep the result.
+Explaining a score: the match explanation agent puts the current score into words (015a).
 
-The score comes only from app/utils/scoring.py. The expected salary is read here, used in
-memory and stored only as `salary_fit`: never as an amount, and never in the audit log.
+The score comes only from app/utils/scoring.py; the explanation never changes it. The expected
+salary is read here, used in memory and stored only as `salary_fit`: never as an amount, and
+never in the audit log (nor in the explanation's facts).
 """
 
 from collections import Counter
+from collections.abc import Mapping
+from dataclasses import dataclass
 
 from sqlalchemy.orm import Session
 
+from app.agents import match_explainer
+from app.agents.execution import run_agent
+from app.core.exceptions import ConflictError
+from app.integrations.llm.base import LLMProvider
 from app.models.career_profile import CareerProfile
 from app.models.job import Job
 from app.models.job_match import JobMatchScore
 from app.repositories import job_matches_repository as repository
-from app.services import audit_service, career_profile_service, job_service, skill_service
+from app.services import (
+    agent_run_service,
+    audit_service,
+    career_profile_service,
+    job_service,
+    skill_service,
+)
+from app.services.agent_run_service import AuditEntry
 from app.utils import scoring
 from app.utils.scoring import MatchInput
 from app.utils.skill_vocabulary import canonical_key
@@ -49,6 +64,52 @@ def evaluate_job(session: Session, job_id: str) -> JobMatchScore:
     # The job's newest-first score list was loaded before this row existed.
     session.expire(job, ["match_scores"])
     return row
+
+
+@dataclass(frozen=True)
+class Explained:
+    run_id: str
+    score: JobMatchScore
+
+
+def explain_job(session: Session, providers: Mapping[str, LLMProvider], job_id: str) -> Explained:
+    """Write the explanation of the job's current score, as an agent run. Rewrites it if
+    asked again; on failure the score keeps its previous explanation."""
+    job = job_service.get_job(session, job_id)
+    score = job.latest_match
+    if score is None:
+        raise ConflictError(
+            "This job has no match score yet; evaluate it first.", field="job_id", detail=job.id
+        )
+    run = agent_run_service.start_run(session, "job_matching", "match_explanation", None)
+    session.commit()
+    result = run_agent(
+        session, run, lambda: match_explainer.explain(session, providers, job, score)
+    )
+    score.explanation = result.value.explanation
+    run.provider, run.model = result.provider, result.model
+    run.prompt_version = "/".join(match_explainer.EXPLANATION_PROMPT)
+    audit_service.record_event(
+        session,
+        "job.explained",
+        "Job match explained.",
+        entity_type="job",
+        entity_id=job.id,
+        metadata={"score_id": score.id, "run_id": run.id, "provider": result.provider},
+    )
+    step = AuditEntry(
+        "step.explain",
+        input_reference=f"job_match_scores:{score.id}",
+        validation_result={"valid": True, "model": "ExplanationOutput"},
+        metadata={
+            "matched_cited": len(result.value.matched_skills_cited),
+            "missing_cited": len(result.value.missing_skills_cited),
+        },
+    )
+    agent_run_service.log(session, run.id, step)
+    agent_run_service.complete_run(session, run, f"job_match_scores:{score.id}")
+    session.commit()
+    return Explained(run.id, score)
 
 
 def skill_demand(session: Session) -> Counter[str]:

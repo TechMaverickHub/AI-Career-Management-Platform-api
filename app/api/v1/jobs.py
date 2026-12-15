@@ -1,11 +1,11 @@
-"""Jobs: manual import, search and details."""
+"""Jobs: manual import, search, details, scoring and score explanations."""
 
 from typing import Annotated
 
 from fastapi import APIRouter, Query, Response, status
 
 from app.core.database import DbSession
-from app.core.dependencies import CurrentUser
+from app.core.dependencies import CurrentUser, LLMProviders
 from app.schemas.common import (
     Envelope,
     Pagination,
@@ -13,7 +13,7 @@ from app.schemas.common import (
     page_meta,
     success_response,
 )
-from app.schemas.job_matching import MatchScoreResponse
+from app.schemas.job_matching import ExplanationResponse, MatchScoreResponse
 from app.schemas.jobs import JobDetail, JobImportInput, JobSearchParams, JobSummary
 from app.services import job_matching_service, job_service
 
@@ -89,7 +89,7 @@ def get_job(job_id: str, _: CurrentUser, db: DbSession) -> Envelope[JobDetail]:
     description=(
         "Deterministic: the same job, profile and skills give the same score under the same "
         "`scoring_model_version`. Each call stores a new score, and the newest is the job's "
-        "`match_score`. `explanation` stays null until the explanation agent exists."
+        "`match_score`. `explanation` is null until `POST jobs/{id}/explain`."
     ),
     status_code=status.HTTP_201_CREATED,
     responses=error_responses(401, 404),
@@ -97,3 +97,25 @@ def get_job(job_id: str, _: CurrentUser, db: DbSession) -> Envelope[JobDetail]:
 def evaluate_job(job_id: str, _: CurrentUser, db: DbSession) -> Envelope[MatchScoreResponse]:
     score = job_matching_service.evaluate_job(db, job_id)
     return success_response(MatchScoreResponse.model_validate(score), message="Job evaluated.")
+
+
+@router.post(
+    "/{job_id}/explain",
+    summary="Explain the job's current match score in words",
+    description=(
+        "The LLM explains the newest score; it never changes it. The explanation may cite only "
+        "the score's matched and missing skills and only numbers from the score. Stored on the "
+        "score (asking again rewrites it). Runs as agent run `run_id`. 409 if the job has no "
+        "score yet; 503 `PROVIDER_UNAVAILABLE` or `PROVIDER_QUOTA_EXCEEDED` (with `run_id`) "
+        "leaves the previous explanation."
+    ),
+    responses=error_responses(401, 404, 409, 503),
+)
+def explain_job(
+    job_id: str, _: CurrentUser, db: DbSession, providers: LLMProviders
+) -> Envelope[ExplanationResponse]:
+    explained = job_matching_service.explain_job(db, providers, job_id)
+    data = ExplanationResponse(
+        run_id=explained.run_id, score=MatchScoreResponse.model_validate(explained.score)
+    )
+    return success_response(data, message="Match explained.")

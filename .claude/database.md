@@ -93,7 +93,7 @@ only inside migrations (pragmas, indexes, batch rewrites).
   - `is_stretch BOOLEAN`
   - `matched_skills JSON`, `missing_skills JSON` (skill names)
   - `uncertainty JSON` (`[{factor, reason}]`)
-  - `explanation TEXT` (null until the explanation agent)
+  - `explanation TEXT` (null until `POST jobs/{id}/explain`, task 015a; never changes the score)
   - `scoring_model_version VARCHAR(20)`, `evaluated_at` (indexed)
 
   Each evaluation is a new row; the newest per job is its current score. No salary amount is
@@ -118,7 +118,7 @@ only inside migrations (pragmas, indexes, batch rewrites).
 - **recruiter_interactions**: `id`, `recruiter_id FK CASCADE` (indexed), `interaction_type`
   CHECK `email|call|message|meeting|other`, `message TEXT`, `interaction_date`,
   `next_follow_up DATE`, `created_at`. `extracted_actions JSON` and `confirmation_status`
-  arrive with the recruiter agent (task 015).
+  arrive with the recruiter agent (task 015e).
 
 ### skills (task 009 ✅, migration `0008_skills`)
 - **skills**: `id`, `name VARCHAR(100)`, `name_key` unique (case-folded, whitespace
