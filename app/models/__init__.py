@@ -1,5 +1,6 @@
 """SQLAlchemy models. Import every model module here so Alembic sees the whole schema."""
 
+from app.models.app_settings import AppSettings
 from app.models.application import Application
 from app.models.audit import AuditEvent
 from app.models.auth import RevokedToken, User
@@ -20,6 +21,7 @@ from app.models.recruiter import Recruiter, RecruiterInteraction
 from app.models.skill import Skill, SkillEvidence
 
 __all__ = [
+    "AppSettings",
     "Application",
     "AuditEvent",
     "Base",

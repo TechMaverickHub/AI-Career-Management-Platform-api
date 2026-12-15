@@ -1,5 +1,7 @@
-"""FastAPI dependencies shared by routers: settings, the login limiter, the current user."""
+"""FastAPI dependencies shared by routers: settings, the login limiter, the LLM providers,
+the current user."""
 
+from collections.abc import Mapping
 from typing import Annotated
 
 from fastapi import Depends, Request
@@ -9,6 +11,7 @@ from app.core.config import Settings
 from app.core.database import DbSession
 from app.core.exceptions import NotAuthenticatedError
 from app.core.rate_limit import FailureRateLimiter
+from app.integrations.llm.base import LLMProvider
 from app.services import auth_service
 from app.services.auth_service import AuthContext
 
@@ -24,8 +27,13 @@ def get_login_limiter(request: Request) -> FailureRateLimiter:
     return request.app.state.login_limiter
 
 
+def get_llm_providers(request: Request) -> Mapping[str, LLMProvider]:
+    return request.app.state.llm_providers
+
+
 AppSettings = Annotated[Settings, Depends(get_app_settings)]
 LoginLimiter = Annotated[FailureRateLimiter, Depends(get_login_limiter)]
+LLMProviders = Annotated[Mapping[str, LLMProvider], Depends(get_llm_providers)]
 
 
 def get_current_user(

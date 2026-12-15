@@ -55,6 +55,11 @@ only inside migrations (pragmas, indexes, batch rewrites).
   `source` CHECK `manual|import` (`naukri` in task 019 extends it; `optimizer` waits until a recommendation changes the career profile, which none in 012 does),
   `captured_at`. Written only when the sanitized content differs from the latest snapshot.
 
+### settings (task 013 ✅, migration 0014)
+- **app_settings**: one row, created with defaults on first read. `id`, `llm_primary_provider`
+  CHECK `groq|ollama`, `llm_fallback_enabled` BOOL, `llm_models JSON` (`{groq, ollama}` model
+  names), `created_at`, `updated_at`. Secrets (`GROQ_API_KEY`) stay in `.env`, never here.
+
 ### audit (task 005, extended in 014)
 - **audit_events** (✅ migration `0004_audit_events`): `id`, `event_type VARCHAR(64)`,
   `entity_type`, `entity_id` (internal UUID), `summary VARCHAR(300)` (a fixed sentence from

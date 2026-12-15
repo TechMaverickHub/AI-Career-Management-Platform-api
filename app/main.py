@@ -16,6 +16,7 @@ from app.core.config import Settings, get_settings
 from app.core.database import create_db_engine, create_session_factory
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import REQUEST_ID_HEADER, RequestContextMiddleware, configure_logging
+from app.integrations.llm.registry import build_providers
 from app.services.auth_service import create_login_limiter
 
 
@@ -40,6 +41,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.engine = create_db_engine(settings.database_url)
     app.state.session_factory = create_session_factory(app.state.engine)
     app.state.login_limiter = create_login_limiter()
+    app.state.llm_providers = build_providers(settings)
 
     register_exception_handlers(app)
     # Middleware added last runs outermost: CORS wraps the request log and handled errors.

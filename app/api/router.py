@@ -14,6 +14,7 @@ from app.api.v1 import (
     notifications,
     profile_optimizer,
     recruiters,
+    settings,
     skills,
 )
 from app.schemas.common import ErrorEnvelope
@@ -35,3 +36,4 @@ api_router.include_router(learning.router)
 api_router.include_router(interviews.router)
 api_router.include_router(notifications.router)
 api_router.include_router(profile_optimizer.router)
+api_router.include_router(settings.router)

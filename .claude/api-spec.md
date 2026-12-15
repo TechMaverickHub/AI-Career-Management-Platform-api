@@ -53,7 +53,7 @@ revoked). Protected routers depend on `CurrentUser` (`app/core/dependencies.py`)
 |---|---|---|---|
 | GET | `dashboard/overview` | `{profile: {completeness_percent, missing_fields[], latest_snapshot_version, updated_at}, activity: {events_last_7_days, last_login_at}, jobs: {total, by_status: {<every status>: n}}, applications: {total, by_status, follow_ups_due}, skills: {total, verified}, learning: {by_status, hours_total}, interviews: {total, upcoming, next_scheduled_at}, notifications: {unread}}` (`jobs` added in 006, `applications` in 007, `skills` in 009, `learning` in 010a, `interviews` in 010b, `notifications` in 010c). Read-only: never creates the profile. Completeness counts 6 fields (roles, experience, locations, company types, expected salary, goals). Later tasks add sections (applications, jobs, approvals, notifications); the response only grows | 005 ✅ |
 | GET | `dashboard/activity` | Audit events, newest first, paginated: `[{id, event_type, entity_type, entity_id, summary, metadata, created_at}]`. Event types so far: `auth.login`, `auth.login_failed`, `auth.logout`, `auth.password_changed`, `career_profile.updated`, `career_profile.imported`, `job.imported` (006; new jobs only, not duplicates) | 005 ✅ |
-| GET | `dashboard/health` | `{status: ok\|degraded, database: "ok", migrations: {current, head, up_to_date}, version}`; `degraded` (200) when the database is behind the code's migrations. Provider status is added in task 013 | 005 ✅ |
+| GET | `dashboard/health` | `{status: ok\|degraded, database: "ok", migrations: {current, head, up_to_date}, version}`; `degraded` (200) when the database is behind the code's migrations. Since 013 also `providers: {groq, ollama: configured\|not_configured}` (configuration only, no network; live status is `settings/providers`) | 005 ✅, 013 ✅ |
 
 ## career-profile
 | Method | Path | Notes | Task |
@@ -201,9 +201,9 @@ must sanitize).
 | Method | Path | Notes | Task |
 |---|---|---|---|
 | GET | `health` | public; 200 `data: {status: "ok", database: "ok"}` after `SELECT 1`. Database unreachable → 503 `DATABASE_UNAVAILABLE`, details `[{field: "database", message: "unreachable"}]`, cause only in the log | 001 ✅, 002 ✅ |
-| GET | `settings` | Non-secret settings only (moved from 005: nothing is user-editable yet) | 013 |
-| PATCH | `settings` | Update editable settings (moved from 005) | 013 |
-| GET | `settings/providers` | LLM provider status; never returns keys | 013 |
+| GET | `settings` | `{llm: {primary_provider, fallback_enabled, models: {groq, ollama}}, environment: {log_level, jwt_expires_minutes, cors_allowed_origins, llm_timeout_seconds, groq_api_key_set}, updated_at}`. The settings row is created with defaults on first read (primary `groq`, fallback on, `openai/gpt-oss-20b`, `llama3.1:8b`). Never returns a key or the database URL | 013 ✅ |
+| PATCH | `settings` | Partial `{primary_provider?: groq\|ollama, fallback_enabled?, models?: {groq?, ollama?}}` (model names 1–100 chars, trimmed); unknown fields or providers → 422. Real changes audit `settings.updated` with the field names. Keys stay in `.env` | 013 ✅ |
+| GET | `settings/providers` | **Live**: calls each provider's `GET /models`. `[{name, role: primary\|fallback\|disabled, model, configured, status: ok\|unreachable\|unauthorized\|not_configured\|error, model_available (null if unknown), latency_ms, checked_at}]`. Never returns keys | 013 ✅ |
 
 ## Error codes
 
@@ -218,8 +218,8 @@ must sanitize).
 | `CONFLICT` | 409 | Unique constraint, invalid state transition, or sync conflict |
 | `RATE_LIMITED` | 429 | Sensitive endpoint rate limit; `Retry-After` set |
 | `APPROVAL_REQUIRED` | 409 | A sensitive action was attempted without an approval. Used from task 009: material changes to a verified skill; since 012 `details` also carry `recommendation_id`, the approval draft |
-| `PROVIDER_UNAVAILABLE` | 503 | LLM provider timeout or failure after retries (planned, task 013) |
-| `PROVIDER_QUOTA_EXCEEDED` | 503 | Free-tier quota used up; never falls back to paid usage (planned, task 013) |
+| `PROVIDER_UNAVAILABLE` | 503 | Every allowed LLM provider failed after its retry and the fallback (task 013; raised by `llm_service`, used by the agents from 014) |
+| `PROVIDER_QUOTA_EXCEEDED` | 503 | A provider returned 429 (free-tier rate limit or quota); the call stops, `details[0]` names the provider. Never falls back to paid usage (task 013) |
 | `INTEGRATION_ERROR` | 502 | Telegram, GitHub or job source failure (planned, P4) |
 | `DATABASE_UNAVAILABLE` | 503 | The database cannot be reached (health check; task 002) |
 | `DATABASE_ERROR` | 500 | Unexpected database failure (logged with request id) |

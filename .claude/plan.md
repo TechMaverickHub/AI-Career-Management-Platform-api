@@ -68,7 +68,7 @@ before 014.
 
 | Decision | Default until decided |
 |---|---|
-| Two free-tier LLM providers | Chosen in task 013 after checking quota, rate limits, structured output, retention policy and terms; record the choice in the task doc |
+| Two free-tier LLM providers | **Decided in task 013:** Groq free plan (primary) and local Ollama (fallback); Gemini free tier and Cerebras rejected. Reasons in [the task doc](tasks/013-llm-providers.md) |
 | Scheduler for local workflows | APScheduler in-process or Windows Task Scheduler; decide in task 020 |
 | Job sources | Decided in task 016; start with manual JD import (task 006) |
 | Exact Python and dependency versions | Python 3.12; pin in `pyproject.toml` after checking compatibility of LangGraph, SQLAlchemy and Playwright |

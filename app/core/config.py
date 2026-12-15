@@ -21,6 +21,12 @@ class Settings(BaseSettings):
     jwt_secret_key: SecretStr
     jwt_expires_minutes: int = 60
 
+    # LLM providers (task 013), free tier only. Without a key Groq is "not configured".
+    groq_api_key: SecretStr | None = None
+    groq_base_url: str = "https://api.groq.com/openai/v1"
+    ollama_base_url: str = "http://127.0.0.1:11434/v1"
+    llm_timeout_seconds: float = 60.0
+
     @field_validator("jwt_secret_key")
     @classmethod
     def secret_is_long_enough(cls, value: SecretStr) -> SecretStr:

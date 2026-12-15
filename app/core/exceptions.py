@@ -92,6 +92,27 @@ class ApprovalRequiredError(AppError):
         super().__init__("APPROVAL_REQUIRED", message, status_code=409, details=details)
 
 
+class ProviderUnavailableError(AppError):
+    """Every allowed LLM provider failed (after retries and the fallback)."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "PROVIDER_UNAVAILABLE", "The AI provider is unavailable. Try again later.", 503
+        )
+
+
+class ProviderQuotaExceededError(AppError):
+    """A free-tier quota is used up. The call stops: there is never a paid fallback."""
+
+    def __init__(self, provider: str) -> None:
+        super().__init__(
+            "PROVIDER_QUOTA_EXCEEDED",
+            "The AI provider's free quota is used up. Try later or switch the primary provider.",
+            503,
+            details=[ErrorDetail(field="provider", message=provider)],
+        )
+
+
 class RateLimitedError(AppError):
     def __init__(self, retry_after_seconds: int) -> None:
         super().__init__(

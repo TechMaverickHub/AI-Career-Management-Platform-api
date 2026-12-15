@@ -85,3 +85,5 @@ class DashboardHealth(BaseModel):
     database: Literal["ok"]
     migrations: MigrationStatus
     version: str
+    # Whether each LLM provider is configured (no network call; see GET /settings/providers).
+    providers: dict[str, Literal["configured", "not_configured"]]

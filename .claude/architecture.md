@@ -12,7 +12,7 @@
 | Auth | JWT bearer (`PyJWT`), passwords hashed with `pwdlib[argon2]` | Fits a separate React client and the OpenAPI contract |
 | HTTP client | `httpx` | Integrations and API tests |
 | AI orchestration | LangGraph (from task 014) | Typed state, parallel and sequential nodes, human approval pauses |
-| LLM access | Provider-independent adapter, two free-tier providers (task 013) | Replaceable providers; no silent paid fallback |
+| LLM access | One OpenAI-compatible httpx adapter behind `LLMProvider`; Groq free plan (primary) and local Ollama (fallback), chosen in [task 013](tasks/013-llm-providers.md) | Replaceable providers; no SDKs; no paid provider registered |
 | Browser automation | Playwright, owned by the separate Windows helper | The API never drives a browser inside a request |
 | Scheduling | APScheduler or Windows Task Scheduler (decided in task 020) | Local workflows |
 | Logging | stdlib `logging`, JSON formatter, redaction filter | Structured records with no secrets or personal data |

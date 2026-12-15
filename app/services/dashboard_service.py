@@ -1,11 +1,13 @@
 """Read-only figures for the dashboard, assembled from the modules that own them."""
 
+from collections.abc import Mapping
 from datetime import timedelta
 
 from sqlalchemy.orm import Session
 
 from app import __version__
 from app.core import migrations
+from app.integrations.llm.base import LLMProvider
 from app.models.base import utc_now
 from app.schemas.dashboard import (
     ActivityOverview,
@@ -93,7 +95,7 @@ def _activity(session: Session) -> ActivityOverview:
     )
 
 
-def health(session: Session) -> DashboardHealth:
+def health(session: Session, providers: Mapping[str, LLMProvider]) -> DashboardHealth:
     """Detailed health for the signed-in user. Degraded, not failing, when migrations lag:
     the point of this endpoint is to show the state."""
     current, head = migrations.current_revision(session), migrations.head_revision()
@@ -103,4 +105,8 @@ def health(session: Session) -> DashboardHealth:
         database="ok",
         migrations=MigrationStatus(current=current, head=head, up_to_date=up_to_date),
         version=__version__,
+        providers={
+            name: "configured" if provider.configured else "not_configured"
+            for name, provider in providers.items()
+        },
     )

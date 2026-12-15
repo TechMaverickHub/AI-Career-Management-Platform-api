@@ -17,9 +17,11 @@ from sqlalchemy.orm import Session
 
 from app.core import security
 from app.core.config import Settings
+from app.integrations.llm.registry import PROVIDER_NAMES
 from app.main import create_app
 from app.models.auth import User
 from app.services import auth_service
+from tests.fakes import FakeProvider
 
 ALLOWED_ORIGIN = "http://localhost:5173"
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -44,9 +46,10 @@ def sqlite_url(path: Path) -> str:
 
 
 def make_settings(**overrides: Any) -> Settings:
-    """Settings that ignore the developer's .env."""
+    """Settings that ignore the developer's .env, and any provider key in the environment."""
     values: dict[str, Any] = {
         "jwt_secret_key": TEST_SECRET,
+        "groq_api_key": None,
         "cors_allowed_origins": [ALLOWED_ORIGIN],
         **overrides,
     }
@@ -87,7 +90,10 @@ def settings(database_url: str) -> Settings:
 
 @pytest.fixture
 def app(settings: Settings) -> FastAPI:
-    return create_app(settings)
+    app = create_app(settings)
+    # Fakes by default: no test may reach a real LLM provider (a local Ollama included).
+    app.state.llm_providers = {name: FakeProvider(name) for name in PROVIDER_NAMES}
+    return app
 
 
 @pytest.fixture

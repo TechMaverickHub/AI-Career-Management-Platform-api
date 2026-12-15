@@ -3,7 +3,7 @@
 from fastapi import APIRouter
 
 from app.core.database import DbSession
-from app.core.dependencies import CurrentUser
+from app.core.dependencies import CurrentUser, LLMProviders
 from app.schemas.common import Envelope, Pagination, error_responses, page_meta, success_response
 from app.schemas.dashboard import AuditEventResponse, DashboardHealth, DashboardOverview
 from app.services import audit_service, dashboard_service
@@ -33,8 +33,10 @@ def get_activity(
 
 @router.get(
     "/health",
-    summary="Detailed application health: database, migrations, version",
+    summary="Detailed application health: database, migrations, version, providers",
     responses=error_responses(401),
 )
-def get_dashboard_health(_: CurrentUser, db: DbSession) -> Envelope[DashboardHealth]:
-    return success_response(dashboard_service.health(db))
+def get_dashboard_health(
+    _: CurrentUser, db: DbSession, providers: LLMProviders
+) -> Envelope[DashboardHealth]:
+    return success_response(dashboard_service.health(db, providers))
