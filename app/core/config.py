@@ -33,6 +33,12 @@ class Settings(BaseSettings):
     telegram_chat_id: int | None = None
     telegram_user_id: int | None = None
 
+    # GitHub sync (task 018): a private repo, `owner/name`. The token is not here: it is read
+    # from Windows Credential Manager under this generic-credential target.
+    github_sync_repo: str | None = None
+    github_sync_branch: str = "main"
+    github_token_credential: str = "ai-career-platform/github"
+
     @field_validator("jwt_secret_key")
     @classmethod
     def secret_is_long_enough(cls, value: SecretStr) -> SecretStr:

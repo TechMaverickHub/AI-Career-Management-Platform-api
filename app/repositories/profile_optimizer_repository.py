@@ -85,3 +85,13 @@ def count(session: Session, filters: RecommendationFilters) -> int:
 def queued_since(session: Session, since: datetime) -> int:
     query = select(func.count()).where(ProfileUpdateQueueItem.queued_at >= since)
     return session.scalar(query) or 0
+
+
+def updates_with_status(
+    session: Session, statuses: Sequence[str]
+) -> Sequence[ProfileUpdateQueueItem]:
+    return session.scalars(
+        select(ProfileUpdateQueueItem)
+        .where(ProfileUpdateQueueItem.status.in_(statuses))
+        .order_by(ProfileUpdateQueueItem.created_at, ProfileUpdateQueueItem.id)
+    ).all()

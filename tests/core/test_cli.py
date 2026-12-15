@@ -59,3 +59,10 @@ def test_telegram_commands_need_configuration(
 ) -> None:
     assert main([command], settings) == 1
     assert "not configured" in capsys.readouterr().err
+
+
+def test_github_sync_needs_configuration(
+    settings: Settings, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["github-sync"], settings) == 1
+    assert "not configured" in capsys.readouterr().err

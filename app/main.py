@@ -16,6 +16,7 @@ from app.core.config import Settings, get_settings
 from app.core.database import create_db_engine, create_session_factory
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import REQUEST_ID_HEADER, RequestContextMiddleware, configure_logging
+from app.integrations.github.client import build_github
 from app.integrations.jobs.registry import build_job_sources
 from app.integrations.llm.registry import build_providers
 from app.integrations.telegram.client import build_telegram
@@ -46,6 +47,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.llm_providers = build_providers(settings)
     app.state.job_sources = build_job_sources()
     app.state.telegram = build_telegram(settings)  # None unless configured
+    app.state.github = build_github(settings)  # None unless repo set and token stored
 
     register_exception_handlers(app)
     # Middleware added last runs outermost: CORS wraps the request log and handled errors.

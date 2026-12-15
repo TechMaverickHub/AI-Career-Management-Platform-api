@@ -5,6 +5,7 @@
   as in-app notifications. Safe to rerun; schedule it (task 020) or run it by hand.
 - `uv run python -m app.cli telegram-deliver`: send the reminder digest to Telegram (017).
 - `uv run python -m app.cli telegram-poll`: handle new Telegram commands (017).
+- `uv run python -m app.cli github-sync`: push sanitized records, then pull decisions (018).
 """
 
 import argparse
@@ -17,9 +18,10 @@ from pydantic import ValidationError
 from app.core.config import Settings, get_settings
 from app.core.database import create_db_engine, create_session_factory
 from app.core.exceptions import AppError
+from app.integrations.github.client import build_github
 from app.integrations.telegram.client import build_telegram
 from app.schemas.auth import CreateUserInput
-from app.services import auth_service, reminder_service, telegram_service
+from app.services import auth_service, reminder_service, sync_service, telegram_service
 from app.services.auth_service import UserAlreadyExistsError
 
 PasswordReader = Callable[[str], str]
@@ -86,6 +88,28 @@ def telegram_command(command: str, settings: Settings) -> int:
     return 0
 
 
+def github_sync(settings: Settings) -> int:
+    link = build_github(settings)
+    if link is None:
+        print("GitHub sync is not configured.", file=sys.stderr)
+        return 1
+    engine = create_db_engine(settings.database_url)
+    try:
+        with create_session_factory(engine)() as session:
+            pushed = sync_service.push(session, link)
+            pulled = sync_service.pull(session, link)
+    except AppError as exc:
+        print(exc.message, file=sys.stderr)
+        return 1
+    finally:
+        engine.dispose()
+    print(
+        f"Pushed {pushed.pushed}, unchanged {pushed.unchanged}, conflicts {pushed.conflicts}, "
+        f"failed {pushed.failed}; decisions applied {pulled.applied}, failed {pulled.failed}."
+    )
+    return 0
+
+
 def main(
     argv: Sequence[str] | None = None,
     settings: Settings | None = None,
@@ -98,6 +122,7 @@ def main(
     commands.add_parser("send-reminders", help="Add due follow-up and interview reminders")
     commands.add_parser("telegram-deliver", help="Send the reminder digest to Telegram")
     commands.add_parser("telegram-poll", help="Handle new Telegram commands")
+    commands.add_parser("github-sync", help="Push sanitized records, pull decisions")
     args = parser.parse_args(argv)
 
     settings = settings or get_settings()
@@ -105,6 +130,8 @@ def main(
         return send_reminders(settings)
     if args.command.startswith("telegram-"):
         return telegram_command(args.command, settings)
+    if args.command == "github-sync":
+        return github_sync(settings)
     return create_user(args.username, settings, read_password)
 
 

@@ -18,6 +18,7 @@ from app.api.v1 import (
     recruiters,
     settings,
     skills,
+    sync,
     telegram,
 )
 from app.schemas.common import ErrorEnvelope
@@ -43,3 +44,4 @@ api_router.include_router(profile_optimizer.router)
 api_router.include_router(settings.router)
 api_router.include_router(assistant.router)
 api_router.include_router(telegram.router)
+api_router.include_router(sync.router)

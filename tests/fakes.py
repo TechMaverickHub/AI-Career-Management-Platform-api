@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, field
 
+from app.integrations.github.client import GitHubError, RemoteFile
 from app.integrations.jobs.base import CollectedJob, JobSourceError
 from app.integrations.llm.base import LLMRequest, LLMResponse, ProviderHealth
 from app.integrations.llm.errors import ProviderError
@@ -67,3 +68,36 @@ class FakeTelegram:
         if self.fail_updates is not None:
             raise self.fail_updates
         return [update for update in self.updates if update.update_id >= offset]
+
+
+@dataclass
+class FakeGitHub:
+    """A repository in memory: path -> RemoteFile. Writing needs the current sha, as on
+    GitHub. `fail` raises its error on every call."""
+
+    files: dict[str, RemoteFile] = field(default_factory=dict)
+    writes: list[str] = field(default_factory=list)
+    fail: GitHubError | None = None
+    _next_sha: int = 0
+
+    def get_file(self, path: str) -> RemoteFile | None:
+        if self.fail is not None:
+            raise self.fail
+        return self.files.get(path)
+
+    def put_file(self, path: str, content: bytes, message: str, sha: str | None) -> str:
+        if self.fail is not None:
+            raise self.fail
+        current = self.files.get(path)
+        if (current.sha if current else None) != sha:
+            raise GitHubError("conflict", "stale sha")
+        return self.write(path, content, by_app=True)
+
+    def write(self, path: str, content: bytes, by_app: bool = False) -> str:
+        """Store a file; tests call it directly to stand for someone else's commit."""
+        self._next_sha += 1
+        sha = f"sha{self._next_sha}"
+        self.files[path] = RemoteFile(sha=sha, content=content)
+        if by_app:
+            self.writes.append(path)
+        return sha

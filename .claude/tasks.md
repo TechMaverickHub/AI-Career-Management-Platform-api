@@ -31,7 +31,7 @@ are the intended order and get their own task file when they come up.
 | 015e | [Recruiter-interaction actions (`extracted_actions`, `confirmation_status`, confirm/dismiss)](tasks/015e-recruiter-actions.md) | agents | P3 | ✅ Done; 759 tests passed; local rules only (private messages never reach an LLM) |
 | 016 | Job source adapters, deduplication, archiving | integrations/jobs | P4 | ✅ Done ([016](tasks/016-job-sources.md)) |
 | 017 | Telegram adapter with sender verification; delivering notifications must sanitize their text (company and role names, see 010c) | integrations/telegram | P4 | ✅ Done ([017](tasks/017-telegram.md)) |
-| 018 | GitHub synchronisation, idempotent sync events, conflict resolution | synchronization | P4 | Not started |
+| 018 | GitHub synchronisation, idempotent sync events, conflict resolution | synchronization | P4 | ✅ Done ([018](tasks/018-github-sync.md)) |
 | 019 | Naukri update state machine, queue APIs, screenshot verification records | profile_optimizer | P5 | Not started |
 | 020 | Hardening: offline workflows, error recovery, backup, security review; scheduling (APScheduler or Task Scheduler), including the `send-reminders` job from 010c | all | P6 | Not started |
 | 021 | [Test suite speed: migrated template database per session, cheap argon2 in tests](tasks/021-test-speed.md) | tests | — | ✅ Done; 261 tests in about 13–19 s (was 52–61 s on the same machine); merged after 010c: 439 tests in 37 s (was 104 s) |

@@ -233,5 +233,6 @@ Do not assume requirements that are not documented.
 - Check migrations: `uv run alembic check`
 - Create the user: `uv run python -m app.cli create-user --username <name>`
 - Telegram (017): `uv run python -m app.cli telegram-deliver` and `telegram-poll`
+- GitHub sync (018): `uv run python -m app.cli github-sync`
 - Test: `uv run pytest -q`
 - Lint: `uv run ruff check .` and `uv run ruff format --check .`

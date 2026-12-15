@@ -11,6 +11,7 @@ from app.core.config import Settings
 from app.core.database import DbSession
 from app.core.exceptions import NotAuthenticatedError
 from app.core.rate_limit import FailureRateLimiter
+from app.integrations.github.client import GitHubLink
 from app.integrations.jobs.base import JobSourceAdapter
 from app.integrations.llm.base import LLMProvider
 from app.integrations.telegram.client import TelegramLink
@@ -50,6 +51,13 @@ def get_telegram(request: Request) -> TelegramLink | None:
 
 
 Telegram = Annotated[TelegramLink | None, Depends(get_telegram)]
+
+
+def get_github(request: Request) -> GitHubLink | None:
+    return request.app.state.github
+
+
+GitHub = Annotated[GitHubLink | None, Depends(get_github)]
 
 
 def get_current_user(

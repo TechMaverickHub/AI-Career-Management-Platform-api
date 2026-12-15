@@ -232,10 +232,18 @@ only inside migrations (pragmas, indexes, batch rewrites).
   offset, so each update is handled once), `last_polled_at`, `last_delivered_at`. No message
   text, chat or user ids are stored (the ids live in `.env`).
 
-### synchronisation (task 018)
-- **sync_events**: `id`, `entity_type`, `entity_id`, `operation`, `idempotency_key unique`,
-  `sync_status (pending|synced|conflict|failed)`, `conflict_data JSON`, `created_at`,
-  `synchronized_at`.
+### synchronisation (task 018 ✅, migration `0022_sync_events`)
+- **sync_events**: `id`, `entity_type` (`sync_file` for a push, `profile_recommendation` for a
+  pulled decision), `entity_id VARCHAR(200)` (the path or recommendation id), `operation`
+  CHECK `push|pull`, `idempotency_key VARCHAR(300)` unique (`push:{path}:{sha256}`,
+  `pull:{recommendation_id}:{decision}`), `sync_status` CHECK
+  `pending|synced|conflict|failed` (default `pending`, indexed), `conflict_data JSON`
+  (conflict `{path, remote_sha, resolution?}`, failure `{error}`; never content),
+  `created_at` (indexed), `synchronized_at`.
+- **sync_state**: one row. `id`, `last_push_at`, `last_pull_at`, `written_shas JSON`
+  (`{path: sha}` this app last wrote; a different remote sha is a conflict).
+- `profile_approvals.decided_by` CHECK gains `github` (same migration; downgrade rewrites
+  `github` decisions to `api`).
 
 ## Migration discipline
 

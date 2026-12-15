@@ -96,6 +96,7 @@ def app(settings: Settings) -> FastAPI:
     app.state.llm_providers = {name: FakeProvider(name) for name in PROVIDER_NAMES}
     app.state.job_sources = {name: FakeJobSource(name) for name in SOURCE_NAMES}
     app.state.telegram = None  # tests that need it install a FakeTelegram link
+    app.state.github = None  # likewise FakeGitHub
     return app
 
 

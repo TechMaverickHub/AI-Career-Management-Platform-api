@@ -20,7 +20,7 @@ RecommendationStatus = Literal["pending", "approved", "rejected", "superseded", 
 RECOMMENDATION_STATUSES: tuple[str, ...] = get_args(RecommendationStatus)
 Decision = Literal["approved", "rejected", "edited"]
 DECISIONS: tuple[str, ...] = get_args(Decision)
-DECIDED_BY = ("api", "telegram")
+DECIDED_BY = ("api", "telegram", "github")
 # The Naukri update workflow (architecture.md), in lower case. 012 uses approved and queued.
 UPDATE_STATUSES = (
     "draft",

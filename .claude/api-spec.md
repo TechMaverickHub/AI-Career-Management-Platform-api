@@ -213,11 +213,18 @@ webhook, since the app has no public URL). CLI: `uv run python -m app.cli telegr
 ## sync
 | Method | Path | Notes | Task |
 |---|---|---|---|
-| POST | `sync/github/pull` | Retrieve approved updates | 018 |
-| POST | `sync/github/push` | Push permitted sanitized records only | 018 |
-| GET | `sync/status` | Last sync and counts | 018 |
-| GET | `sync/queue` | Pending operations | 018 |
-| POST | `sync/resolve-conflict` | Resolve a recorded conflict | 018 |
+| POST | `sync/github/push` | `{pushed, unchanged, conflicts, failed}`. Writes `sync/profile.json` (`build_snapshot_content`: no salary), `sync/skills.json` (`name, category, proficiency, verification_status`; no evidence) and `sync/update_queue.json` (approved Naukri updates in `approved`/`queued`: `id, section, approved_content, status, queued_at`), every string through `sanitize_text`, JSON with sorted keys. Each write is a sync event keyed `push:{path}:{sha256}`, so unchanged content is not pushed again. A file is only replaced if its GitHub sha is the one this app last wrote; otherwise the push is a `conflict` event (`conflict_data {path, remote_sha}`) and the file waits for a resolution. A failing file is a `failed` event (`{error: kind}`), retried next push. 502 `INTEGRATION_ERROR` (`github`, kind) if no file could be written; 409 if not configured. Audits `sync.pushed` (counts) | 018 ✅ |
+| POST | `sync/github/pull` | `{applied, skipped, failed}`. Reads `sync/inbox/decisions.json` `{decisions: [{recommendation_id, decision: approved\|rejected}]}` (≤ 500) and applies each once (`pull:{recommendation_id}:{decision}`) through the approval service, `decided_by: github`; one that cannot apply is a `failed` event with the error code (`NOT_FOUND`, `CONFLICT`). No file → all zero. A file that is not valid JSON or does not match the schema → 502 `malformed`, nothing applied. 409 if not configured. Audits `sync.pulled` (counts) | 018 ✅ |
+| GET | `sync/status` | `{configured, repo, branch, last_push_at, last_pull_at, events: {sync_status: count}}`. Never the token | 018 ✅ |
+| GET | `sync/queue` | Paginated sync events needing attention (`pending`, `conflict`, `failed`), newest first: `[{id, entity_type, entity_id, operation (push\|pull), idempotency_key, sync_status, conflict_data, created_at, synchronized_at}]` | 018 ✅ |
+| POST | `sync/resolve-conflict` | `{event_id, resolution: keep_local\|keep_remote}` → the event, `synced`, `conflict_data.resolution` set. `keep_local` overwrites the GitHub file with the current local record (502 on failure); `keep_remote` keeps GitHub's file as the baseline and the next local change overwrites it. 404; 409 `CONFLICT` if not a conflict; 422. Audits `sync.conflict_resolved` (`{path, resolution}`) | 018 ✅ |
+
+Configuration: `.env` `GITHUB_SYNC_REPO` (`owner/name`, a private repository the user owns),
+`GITHUB_SYNC_BRANCH` (default `main`), `GITHUB_TOKEN_CREDENTIAL` (default
+`ai-career-platform/github`): the token is read from Windows Credential Manager at startup
+(`cmdkey /generic:ai-career-platform/github /user:token /pass:<fine-grained token with
+Contents read/write on that repository>`). CLI: `uv run python -m app.cli github-sync` (push,
+then pull; scheduled in task 020).
 
 ## settings and health
 | Method | Path | Notes | Task |

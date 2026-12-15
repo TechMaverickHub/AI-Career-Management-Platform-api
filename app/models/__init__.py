@@ -24,6 +24,7 @@ from app.models.profile_optimizer import (
 )
 from app.models.recruiter import Recruiter, RecruiterInteraction
 from app.models.skill import Skill, SkillEvidence
+from app.models.sync import SyncEvent, SyncState
 from app.models.telegram import TelegramState
 
 __all__ = [
@@ -57,6 +58,8 @@ __all__ = [
     "RevokedToken",
     "Skill",
     "SkillEvidence",
+    "SyncEvent",
+    "SyncState",
     "TelegramState",
     "User",
 ]
