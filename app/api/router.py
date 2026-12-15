@@ -10,6 +10,7 @@ from app.api.v1 import (
     dashboard,
     health,
     interviews,
+    job_sources,
     jobs,
     learning,
     notifications,
@@ -29,6 +30,7 @@ api_router.include_router(health.router)
 api_router.include_router(auth.router)
 api_router.include_router(career_profile.router)
 api_router.include_router(dashboard.router)
+api_router.include_router(job_sources.router)  # before jobs: /jobs/feeds is not a job id
 api_router.include_router(jobs.router)
 api_router.include_router(applications.router)
 api_router.include_router(recruiters.router)

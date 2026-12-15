@@ -2,13 +2,17 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import datetime
 
 from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.models.company import Company
-from app.models.job import Job, JobSource
+from app.models.job import MANUAL_SOURCE, Job, JobSource
 from app.repositories import job_matches_repository
+
+# Jobs still open to apply to.
+OPEN_STATUSES = ("new", "active")
 
 # Sort keys the API accepts, mapped to columns. Title sorts case-insensitively; jobs without
 # a publication date go last in both directions.
@@ -104,3 +108,43 @@ def count_jobs(session: Session, filters: JobFilters) -> int:
 def count_by_status(session: Session) -> dict[str, int]:
     rows = session.execute(select(Job.status, func.count()).group_by(Job.status)).all()
     return {status: count for status, count in rows}
+
+
+def stale_feed_jobs(session: Session, source_name: str, seen_before: datetime) -> Sequence[Job]:
+    """Open jobs this feed lists that it did not list since `seen_before`, and that no other
+    feed has listed since then (manual sources don't count: they are never refreshed)."""
+    fresh_elsewhere = select(JobSource.job_id).where(
+        JobSource.source_name != source_name,
+        JobSource.source_name != MANUAL_SOURCE,
+        JobSource.last_seen_at >= seen_before,
+    )
+    return session.scalars(
+        select(Job)
+        .join(JobSource, JobSource.job_id == Job.id)
+        .where(
+            JobSource.source_name == source_name,
+            JobSource.last_seen_at < seen_before,
+            Job.status.in_(OPEN_STATUSES),
+            Job.id.not_in(fresh_elsewhere),
+        )
+        .distinct()
+    ).all()
+
+
+def unrefreshed_feed_jobs(session: Session, seen_before: datetime) -> Sequence[Job]:
+    """Open jobs from feeds that no feed has listed since `seen_before`."""
+    feed_seen = (
+        select(JobSource.job_id, func.max(JobSource.last_seen_at).label("last_seen"))
+        .where(JobSource.source_name != MANUAL_SOURCE)
+        .group_by(JobSource.job_id)
+        .subquery()
+    )
+    return session.scalars(
+        select(Job)
+        .join(feed_seen, feed_seen.c.job_id == Job.id)
+        .where(feed_seen.c.last_seen < seen_before, Job.status.in_(OPEN_STATUSES))
+    ).all()
+
+
+def open_jobs(session: Session) -> Sequence[Job]:
+    return session.scalars(select(Job).where(Job.status.in_(OPEN_STATUSES))).all()

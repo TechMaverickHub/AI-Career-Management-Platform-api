@@ -11,6 +11,7 @@ from app.core.config import Settings
 from app.core.database import DbSession
 from app.core.exceptions import NotAuthenticatedError
 from app.core.rate_limit import FailureRateLimiter
+from app.integrations.jobs.base import JobSourceAdapter
 from app.integrations.llm.base import LLMProvider
 from app.services import auth_service
 from app.services.auth_service import AuthContext
@@ -34,6 +35,13 @@ def get_llm_providers(request: Request) -> Mapping[str, LLMProvider]:
 AppSettings = Annotated[Settings, Depends(get_app_settings)]
 LoginLimiter = Annotated[FailureRateLimiter, Depends(get_login_limiter)]
 LLMProviders = Annotated[Mapping[str, LLMProvider], Depends(get_llm_providers)]
+
+
+def get_job_sources(request: Request) -> Mapping[str, JobSourceAdapter]:
+    return request.app.state.job_sources
+
+
+JobSources = Annotated[Mapping[str, JobSourceAdapter], Depends(get_job_sources)]
 
 
 def get_current_user(

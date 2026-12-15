@@ -82,7 +82,8 @@ only inside migrations (pragmas, indexes, batch rewrites).
   VARCHAR(64)` unique (SHA-256 of company key, title and description, normalised),
   `published_at`, `collected_at`, `expires_at`, `created_at`, `updated_at`. CHECKs min ≤ max
   for experience and salary. Index `(status, collected_at)`.
-- **job_sources**: `id`, `job_id FK CASCADE` (indexed), `source_name` (`manual` so far),
+- **job_sources**: `id`, `job_id FK CASCADE` (indexed), `source_name` (`manual`, or
+  `{provider}:{board}` for a feed, task 016),
   `source_url` (normalised URL, indexed; null for a pasted JD without a link),
   `first_seen_at`, `last_seen_at`. Unique `(source_name, source_url)`. A URL seen by any
   source identifies the job.
@@ -98,6 +99,14 @@ only inside migrations (pragmas, indexes, batch rewrites).
 
   Each evaluation is a new row; the newest per job is its current score. No salary amount is
   stored, only `salary_fit`.
+- **job_feeds** (task 016 ✅, migration `0020_job_feeds`): `id`, `provider` CHECK
+  `greenhouse|lever`, `board VARCHAR(100)`, `company_name`, `enabled BOOLEAN` (default true),
+  `last_collected_at`, `last_status` CHECK `never|ok|failed` (default `never`), `last_error`
+  (a source error kind), `created_at`, `updated_at`. Unique `(provider, board)`.
+- **job_collection_runs** (task 016 ✅, migration `0020_job_feeds`): `id`, `status` CHECK
+  `running|completed|partial|failed` (default `running`), `started_at` (indexed),
+  `completed_at`, `feed_results JSON` (per feed: status, error kind, counts), `expired INT`,
+  `archived INT`. No posting text is stored here.
 
 ### applications (task 007 ✅, migration `0006_applications`)
 - **applications**: `id`, `job_id FK` (nullable, **unique**: one application per job),

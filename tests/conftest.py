@@ -17,11 +17,12 @@ from sqlalchemy.orm import Session
 
 from app.core import security
 from app.core.config import Settings
+from app.integrations.jobs.registry import SOURCE_NAMES
 from app.integrations.llm.registry import PROVIDER_NAMES
 from app.main import create_app
 from app.models.auth import User
 from app.services import auth_service
-from tests.fakes import FakeProvider
+from tests.fakes import FakeJobSource, FakeProvider
 
 ALLOWED_ORIGIN = "http://localhost:5173"
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -93,6 +94,7 @@ def app(settings: Settings) -> FastAPI:
     app = create_app(settings)
     # Fakes by default: no test may reach a real LLM provider (a local Ollama included).
     app.state.llm_providers = {name: FakeProvider(name) for name in PROVIDER_NAMES}
+    app.state.job_sources = {name: FakeJobSource(name) for name in SOURCE_NAMES}
     return app
 
 

@@ -12,6 +12,7 @@ from app.models.company import Company
 from app.models.interview import Interview
 from app.models.interview_preparation import InterviewPreparation
 from app.models.job import Job, JobSource
+from app.models.job_feed import JobCollectionRun, JobFeed
 from app.models.job_match import JobMatchScore
 from app.models.learning import LearningActivity
 from app.models.learning_roadmap import LearningRoadmap
@@ -39,6 +40,8 @@ __all__ = [
     "Interview",
     "InterviewPreparation",
     "Job",
+    "JobCollectionRun",
+    "JobFeed",
     "JobMatchScore",
     "JobSource",
     "LearningActivity",
