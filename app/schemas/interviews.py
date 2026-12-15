@@ -91,3 +91,25 @@ class InterviewResponse(BaseModel):
     next_actions: list[str]
     created_at: datetime
     updated_at: datetime
+
+
+class FocusAreaResponse(BaseModel):
+    topic: str
+    reason: str
+    skill: str | None  # one of your skills or the job's matched/missing skills
+
+
+class PracticeQuestionResponse(BaseModel):
+    question: str
+    kind: str  # technical, behavioral, situational, company, other
+    tips: str
+
+
+class PreparationResponse(BaseModel):
+    id: str
+    interview_id: str
+    focus_areas: list[FocusAreaResponse]
+    questions: list[PracticeQuestionResponse]
+    questions_to_ask: list[str]
+    agent_run_id: str | None
+    created_at: datetime

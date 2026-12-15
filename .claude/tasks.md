@@ -26,7 +26,7 @@ are the intended order and get their own task file when they come up.
 | 015 | Specialised agents, split into 015a–015e (one per LLM feature) | agents | P3 | In progress |
 | 015a | [Match explanation on request (`POST jobs/{id}/explain`; the LLM never changes the score)](tasks/015a-match-explanation.md) | agents | P3 | ✅ Done; 676 tests passed; cited-skill and number checks, shared agent execution |
 | 015b | [Learning roadmap (`GET learning/roadmap`, `POST learning/roadmap/generate`, adopt items)](tasks/015b-learning-roadmap.md) | agents | P3 | ✅ Done; 699 tests passed; deterministic gaps, gap-only items, adopt endpoint |
-| 015c | Interview preparation (`POST interviews/{id}/prepare`) | agents | P3 | Not started |
+| 015c | [Interview preparation (`POST interviews/{id}/prepare`, `GET interviews/{id}/preparation`)](tasks/015c-interview-prep.md) | agents | P3 | ✅ Done; 716 tests passed; notes never sent, skill-grounded focus areas, stored |
 | 015d | Alternative profile-optimizer suggestion (`POST profile-optimizer/recommendations/{id}/alternative`) | agents | P3 | Not started |
 | 015e | Recruiter-interaction actions (`extracted_actions`, `confirmation_status`) | agents | P3 | Not started |
 | 016 | Job source adapters, deduplication, archiving | integrations/jobs | P4 | Not started |

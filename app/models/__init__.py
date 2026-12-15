@@ -10,6 +10,7 @@ from app.models.career_memory import CareerMemory
 from app.models.career_profile import CareerProfile, ProfileSnapshot
 from app.models.company import Company
 from app.models.interview import Interview
+from app.models.interview_preparation import InterviewPreparation
 from app.models.job import Job, JobSource
 from app.models.job_match import JobMatchScore
 from app.models.learning import LearningActivity
@@ -36,6 +37,7 @@ __all__ = [
     "Conversation",
     "ConversationMessage",
     "Interview",
+    "InterviewPreparation",
     "Job",
     "JobMatchScore",
     "JobSource",

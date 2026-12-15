@@ -6,7 +6,7 @@ only inside migrations (pragmas, indexes, batch rewrites).
 > Status: migrations `0001_baseline` (task 002), `0002_auth` (task 003),
 > `0003_career_profile` (task 004), `0004_audit_events` (task 005), `0005_jobs` (task 006)
 > `0006_applications` (task 007), `0007_recruiters` (task 008), `0008_skills` (task 009),
-> `0009_learning_activities` (task 010a), `0017_learning_roadmaps` (task 015b), `0010_interviews` (task 010b),
+> `0009_learning_activities` (task 010a), `0017_learning_roadmaps` (task 015b), `0010_interviews` (task 010b), `0018_interview_preparations` (task 015c),
 > `0011_notifications` (task 010c) and `0012_job_match_scores` (task 011). Tables marked ✅
 > exist; the rest list the task that will create them. Update this file when a migration lands.
 
@@ -149,6 +149,11 @@ only inside migrations (pragmas, indexes, batch rewrites).
   `phone_screen|technical|system_design|behavioral|hr|managerial|take_home|other`,
   `scheduled_at` (nullable, indexed), `feedback TEXT`, `strengths JSON`, `weaknesses JSON`,
   `next_actions JSON` (lists of strings, default `[]`), `created_at`, `updated_at`.
+
+- **interview_preparations** (015c, migration `0018_interview_preparations`): `id`,
+  `interview_id FK interviews` CASCADE (indexed), `content JSON` (`{focus_areas, questions,
+  questions_to_ask}`, the validated agent output), `agent_run_id FK agent_runs` SET NULL,
+  `created_at` (indexed). The newest per interview is current.
 
 ### notifications (task 010c ✅, migration `0011_notifications`)
 - **notifications**:
