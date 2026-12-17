@@ -1,0 +1,105 @@
+"""An adapter for any provider that speaks the OpenAI chat-completions protocol (Groq, Ollama).
+
+It sends one request and translates every failure into a ProviderError. Retries, fallback and
+validation belong to llm_service.
+"""
+
+import time
+from typing import Any
+
+import httpx
+from pydantic import SecretStr
+
+from app.integrations.llm.base import HealthStatus, LLMRequest, LLMResponse, ProviderHealth
+from app.integrations.llm.errors import ProviderError
+
+_HEALTH_BY_KIND: dict[str, HealthStatus] = {"unavailable": "unreachable", "auth": "unauthorized"}
+
+
+class OpenAICompatibleProvider:
+    def __init__(
+        self,
+        name: str,
+        base_url: str,
+        api_key: SecretStr | None,
+        *,
+        requires_key: bool,
+        strict_schema: bool,
+        timeout_seconds: float,
+        transport: httpx.BaseTransport | None = None,
+    ) -> None:
+        self.name = name
+        self._api_key = api_key.get_secret_value() if api_key else ""
+        self._requires_key = requires_key
+        self._strict_schema = strict_schema
+        self._client = httpx.Client(
+            base_url=base_url.rstrip("/") + "/", timeout=timeout_seconds, transport=transport
+        )
+
+    @property
+    def configured(self) -> bool:
+        return bool(self._api_key) or not self._requires_key
+
+    def generate(self, request: LLMRequest) -> LLMResponse:
+        body = {
+            "model": request.model,
+            "messages": [
+                {"role": "system", "content": request.system},
+                {"role": "user", "content": request.user},
+            ],
+            "response_format": {
+                "type": "json_schema",
+                "json_schema": {
+                    "name": request.schema_name,
+                    "strict": self._strict_schema,
+                    "schema": request.output_schema,
+                },
+            },
+        }
+        data = self._send("POST", "chat/completions", json=body).json()
+        try:
+            content = data["choices"][0]["message"]["content"]
+        except (KeyError, IndexError, TypeError) as exc:
+            raise ProviderError("malformed", "The reply had no message content.") from exc
+        if not isinstance(content, str) or not content.strip():
+            raise ProviderError("malformed", "The reply had no message content.")
+        return LLMResponse(content=content, model=str(data.get("model") or request.model))
+
+    def health_check(self, model: str) -> ProviderHealth:
+        if not self.configured:
+            return ProviderHealth("not_configured", None, None)
+        started = time.perf_counter()
+        try:
+            data = self._send("GET", "models").json()
+        except ProviderError as exc:
+            return ProviderHealth(_HEALTH_BY_KIND.get(exc.kind, "error"), None, None)
+        except ValueError:  # a 200 that is not JSON
+            return ProviderHealth("error", None, None)
+        latency = round((time.perf_counter() - started) * 1000)
+        offered = {item.get("id") for item in data.get("data", []) if isinstance(item, dict)}
+        return ProviderHealth("ok", model in offered, latency)
+
+    def _send(self, method: str, path: str, **kwargs: Any) -> httpx.Response:
+        if not self.configured:
+            raise ProviderError("not_configured", f"{self.name} has no API key.")
+        headers = {"Authorization": f"Bearer {self._api_key}"} if self._api_key else {}
+        try:
+            response = self._client.request(method, path, headers=headers, **kwargs)
+        except httpx.TimeoutException as exc:
+            raise ProviderError("unavailable", f"{self.name} timed out.") from exc
+        except httpx.HTTPError as exc:  # connection refused, DNS, protocol errors
+            raise ProviderError("unavailable", f"{self.name} could not be reached.") from exc
+        _raise_for_status(self.name, response.status_code)
+        return response
+
+
+def _raise_for_status(name: str, status: int) -> None:
+    if status < 400:
+        return
+    if status == 429:
+        raise ProviderError("quota", f"{name} rate limit or quota reached.")
+    if status in (401, 403):
+        raise ProviderError("auth", f"{name} refused the API key.")
+    if status >= 500:
+        raise ProviderError("unavailable", f"{name} failed ({status}).")
+    raise ProviderError("rejected", f"{name} rejected the request ({status}).")
