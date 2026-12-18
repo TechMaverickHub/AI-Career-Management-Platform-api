@@ -151,6 +151,7 @@ activemq-data/
 
 # Environments
 .env
+.env.render
 .envrc
 .venv
 env/
@@ -227,6 +228,11 @@ data/
 *.db
 *.db-wal
 *.db-shm
+
+
+*.xml
+*.idea
+.neon
 
 # Claude Code project files: kept locally, not in git.
 .claude/
