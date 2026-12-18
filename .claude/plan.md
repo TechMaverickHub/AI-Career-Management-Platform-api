@@ -61,7 +61,7 @@ before 014.
 | Paid LLM models, silent provider switching | Free tier only; a fallback never triggers paid usage |
 | Bypassing logins, CAPTCHA or robots rules in job collection | Inaccessible listings are flagged for manual review |
 | Automatic Naukri save, resume upload, application submission, recruiter messages | Always user-approved; the helper fills content but never clicks Save |
-| Public exposure of the API | Needs a separately reviewed security design |
+| Public exposure beyond the task-022 setup | Task 022 reviewed one hosted setup (Render + Neon, machine token for jobs, docs off); anything wider (multi-user, other hosts) needs its own review |
 | Multi-user, roles, tenants | Single local user; `users` exists for authentication only |
 
 ## Open decisions

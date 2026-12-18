@@ -1,9 +1,10 @@
-"""Scheduled jobs (task 020): one table, one runner.
+"""Scheduled jobs (task 020): one table, one runner, two triggers.
 
-Windows Task Scheduler runs `uv run python -m app.cli <job>` (see
-scripts/register-scheduled-tasks.ps1). Every job is idempotent, so a failed run is retried by
-the next scheduled one; nothing loops. Each run gets its own session, is timed and audited
-(`job.completed` / `job.failed`, ids and counts only) and exits 0 or 1.
+Locally, Windows Task Scheduler runs `uv run python -m app.cli <job>` (see
+scripts/register-scheduled-tasks.ps1). Hosted (task 022), GitHub Actions calls
+`POST /api/v1/scheduled-jobs/{job}/run`. Both go through `execute_job`. Every job is
+idempotent, so a failed run is retried by the next scheduled one; nothing loops. Each run gets
+its own session, is timed and audited (`job.completed` / `job.failed`, ids and counts only).
 """
 
 import logging
@@ -21,6 +22,7 @@ from app.integrations.github.client import build_github
 from app.integrations.jobs.registry import build_job_sources
 from app.integrations.telegram.client import build_telegram
 from app.models.base import utc_now
+from app.schemas.common import ErrorDetail
 from app.services import (
     audit_service,
     backup_service,
@@ -115,32 +117,50 @@ JOBS: dict[str, Job] = {
 }
 
 
-def run_job(name: str, settings: Settings) -> int:
-    engine = create_db_engine(settings.database_url)
-    factory = create_session_factory(engine)
+@dataclass(frozen=True)
+class JobOutcome:
+    message: str  # the one-line summary, or the error message
+    error_code: str | None = None  # None on success
+
+
+class JobFailedError(AppError):
+    def __init__(self, name: str, outcome: JobOutcome) -> None:
+        super().__init__(
+            "JOB_FAILED",
+            outcome.message,
+            status_code=500,
+            details=[ErrorDetail(field=name, message=outcome.error_code or "INTERNAL_ERROR")],
+        )
+
+
+def execute_job(name: str, settings: Settings, factory: sessionmaker[Session]) -> JobOutcome:
     started = time.monotonic()
+    outcome = _run(name, settings, factory)
+    _record(factory, name, started, outcome.error_code)
+    return outcome
+
+
+def run_job(name: str, settings: Settings) -> int:
+    """The CLI trigger: its own engine, the outcome printed for the scheduler's log."""
+    engine = create_db_engine(settings.database_url)
     try:
-        code = _run(name, settings, factory)
-        _record(factory, name, started, code)
+        outcome = execute_job(name, settings, create_session_factory(engine))
     finally:
         engine.dispose()
-    return 0 if code is None else 1
+    print(outcome.message, file=sys.stderr if outcome.error_code else sys.stdout)
+    return 0 if outcome.error_code is None else 1
 
 
-def _run(name: str, settings: Settings, factory: sessionmaker[Session]) -> str | None:
-    """None on success, else the error code. Prints the outcome for the scheduler's log."""
+def _run(name: str, settings: Settings, factory: sessionmaker[Session]) -> JobOutcome:
     try:
         with factory() as session:
             summary = JOBS[name].run(JobContext(settings, session, factory))
     except AppError as exc:
-        print(exc.message, file=sys.stderr)
-        return exc.code
-    except Exception:  # the process boundary: log it, record it, exit non-zero
+        return JobOutcome(exc.message, exc.code)
+    except Exception:  # the trigger boundary: log it, record it, report a failure
         logger.exception("scheduled job failed", extra={"job": name})
-        print("The job failed unexpectedly; see the log.", file=sys.stderr)
-        return "INTERNAL_ERROR"
-    print(summary)
-    return None
+        return JobOutcome("The job failed unexpectedly; see the log.", "INTERNAL_ERROR")
+    return JobOutcome(summary)
 
 
 def _record(factory: sessionmaker[Session], name: str, started: float, code: str | None) -> None:

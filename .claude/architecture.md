@@ -7,16 +7,17 @@
 | Language | Python 3.12 | Current; verify LangGraph, SQLAlchemy and Playwright compatibility before pinning |
 | Packaging | **uv** (`pyproject.toml` + `uv.lock`) | Reproducible installs; `uv run` for every command |
 | Web framework | FastAPI + Pydantic v2, served by Uvicorn | Typed contracts, OpenAPI for free |
-| Database | SQLite | Local, single user, offline-first, zero administration |
+| Database | SQLite locally; Postgres (Neon, `psycopg`) when hosted (task 022) | Local: single user, zero administration. Hosted: keeps working while the PC is off |
 | ORM / migrations | SQLAlchemy 2.0 (sync) + Alembic (`render_as_batch=True`) | SQLite cannot `ALTER` most things; batch mode rewrites the table |
 | Auth | JWT bearer (`PyJWT`), passwords hashed with `pwdlib[argon2]` | Fits a separate React client and the OpenAPI contract |
 | HTTP client | `httpx` | Integrations and API tests |
 | AI orchestration | LangGraph 1.3 (from task 014a), sync `StateGraph` with a TypedDict state; LangSmith tracing forced off; approval pauses are approval rows, not checkpoints (014a decision) | Typed state, parallel and sequential nodes, human approval pauses |
 | LLM access | One OpenAI-compatible httpx adapter behind `LLMProvider`; Groq free plan (primary) and local Ollama (fallback), chosen in [task 013](tasks/013-llm-providers.md) | Replaceable providers; no SDKs; no paid provider registered |
 | Browser automation | Playwright, owned by the separate Windows helper | The API never drives a browser inside a request |
-| Scheduling | Windows Task Scheduler running CLI jobs (`app/workflows/jobs.py`, `scripts/register-scheduled-tasks.ps1`; decided in task 020) | Runs with or without the API, survives reboots, catches up missed runs, no in-process scheduler or new package |
+| Scheduling | Locally Windows Task Scheduler running CLI jobs (`app/workflows/jobs.py`, `scripts/register-scheduled-tasks.ps1`; task 020). Hosted, a GitHub Actions cron calling `POST /scheduled-jobs/{job}/run` (task 022). Both use `execute_job` | Runs with or without the API, survives reboots, catches up missed runs, no in-process scheduler; hosted, the job runs on Render so no data passes through GitHub |
+| Hosting | Render free web service from the `Dockerfile` (`render.yaml`), one Uvicorn worker, `TZ=Asia/Kolkata` (task 022) | Free, no card; sleeps after 15 idle minutes |
 | Logging | stdlib `logging`, JSON formatter, redaction filter | Structured records with no secrets or personal data |
-| Tests | pytest + FastAPI `TestClient` against a temporary SQLite file | Real SQL behaviour; no live LLM or network |
+| Tests | pytest + FastAPI `TestClient` against a temporary SQLite file; the same suite against Postgres with `TEST_POSTGRES_URL` | Real SQL behaviour; no live LLM or network |
 | Lint / format | ruff | One tool |
 
 New dependencies need a one-line reason in the task doc that adds them. No Redis, Kafka,
@@ -93,9 +94,11 @@ the error envelope, with safe messages (no stack traces, SQL or secrets).
 Error categories: validation, database, provider, quota, integration, synchronisation
 conflict, browser automation, authorization.
 
-## Database conventions (SQLite)
+## Database conventions (SQLite and Postgres)
 
-- `PRAGMA foreign_keys=ON`, `journal_mode=WAL` and a busy timeout on every connection.
+- SQLite: `PRAGMA foreign_keys=ON`, `journal_mode=WAL` and a busy timeout on every
+  connection. Postgres: `pool_pre_ping` and `pool_recycle=300`, because Neon drops idle
+  connections. Dialect differences live only in `app/core/database.py` and `migrations/env.py`.
 - Identifiers are UUID4 strings generated in Python.
 - Timestamps are timezone-aware UTC in code and stored as UTC; a custom column type
   restores `tzinfo` on read because SQLite drops it.
@@ -105,7 +108,11 @@ conflict, browser automation, authorization.
 
 ## Security model
 
-- Single user. The API binds to `127.0.0.1`; CORS allows only configured origins.
+- Single user. Locally the API binds to `127.0.0.1`; hosted it is public behind Render's HTTPS
+  with `/docs` off (`DOCS_ENABLED=false`). CORS allows only configured origins.
+- `POST /scheduled-jobs/{job}/run` takes a machine token (`X-Job-Token` =
+  `JOB_TRIGGER_TOKEN`, ≥ 32 characters, constant-time compare), not the user's JWT; without
+  the setting it answers 403.
 - `POST /auth/login` issues a 60-minute HS256 JWT carrying `sub`, `jti`, `iat`, `exp` and
   `ver` (the user's `token_version`). Every other endpoint except health requires it through
   `CurrentUser` (`app/core/dependencies.py`).
@@ -118,8 +125,9 @@ conflict, browser automation, authorization.
   at the top of `app/` because it composes config, database and services.
 - The app is built only by the factory (`uvicorn app.main:create_app --factory`): settings
   are required, so importing `app.main` must not build an app.
-- Secrets (`JWT_SECRET_KEY`, provider keys) come from `.env`; GitHub tokens are read from
-  Windows Credential Manager.
+- Secrets (`JWT_SECRET_KEY`, provider keys) come from `.env` or Render's environment; the
+  GitHub token is read from `GITHUB_SYNC_TOKEN` when set (hosted), else Windows Credential
+  Manager.
 - Logs are redacted: no passwords, tokens, contact details or full prompts.
 - Agents have an explicit service-level permission set; no arbitrary SQL or file access.
 

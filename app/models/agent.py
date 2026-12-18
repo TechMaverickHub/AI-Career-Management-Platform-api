@@ -7,7 +7,7 @@ Run audit rows hold references (`conversation_messages:{id}`), never prompt or a
 from datetime import datetime
 from typing import Any, Literal, get_args
 
-from sqlalchemy import JSON, ForeignKey, String, Text
+from sqlalchemy import JSON, ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, TimestampMixin, UUIDPk, enum_check, utc_now
@@ -60,9 +60,9 @@ class AgentRun(Base):
         back_populates="run",
         cascade="all, delete-orphan",
         passive_deletes=True,
-        # Steps written in the same clock tick tie on timestamp, and ids are random UUIDs:
-        # SQLite's rowid (insertion order) keeps such steps in the order they happened.
-        order_by="AgentAuditLog.timestamp, literal_column('agent_audit_logs.rowid')",
+        # Steps written in the same clock tick tie on timestamp and ids are random UUIDs, so
+        # each step carries its number (task 022: SQLite's rowid did this, Postgres has none).
+        order_by="AgentAuditLog.step",
         lazy="selectin",
     )
 
@@ -88,11 +88,13 @@ class ConversationMessage(Base):
 
 class AgentAuditLog(Base):
     __tablename__ = "agent_audit_logs"
+    __table_args__ = (UniqueConstraint("agent_run_id", "step"),)
 
     id: Mapped[UUIDPk]
     agent_run_id: Mapped[str] = mapped_column(
         ForeignKey("agent_runs.id", ondelete="CASCADE"), index=True
     )
+    step: Mapped[int]  # 1, 2, ... within the run, in the order the steps happened
     event_type: Mapped[str] = mapped_column(String(50))
     sanitized_input_reference: Mapped[str | None] = mapped_column(String(100))
     sanitized_output_reference: Mapped[str | None] = mapped_column(String(100))

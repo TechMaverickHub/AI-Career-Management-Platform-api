@@ -1,15 +1,16 @@
 """FastAPI dependencies shared by routers: settings, the login limiter, the LLM providers,
-the current user."""
+the current user, the scheduled-job token."""
 
+import secrets
 from collections.abc import Mapping
 from typing import Annotated
 
-from fastapi import Depends, Request
+from fastapi import Depends, Header, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.core.config import Settings
 from app.core.database import DbSession
-from app.core.exceptions import NotAuthenticatedError
+from app.core.exceptions import AppError, NotAuthenticatedError
 from app.core.rate_limit import FailureRateLimiter
 from app.integrations.github.client import GitHubLink
 from app.integrations.jobs.base import JobSourceAdapter
@@ -71,3 +72,31 @@ def get_current_user(
 
 
 CurrentUser = Annotated[AuthContext, Depends(get_current_user)]
+
+
+class JobTriggerDisabledError(AppError):
+    def __init__(self) -> None:
+        super().__init__(
+            "JOB_TRIGGER_DISABLED",
+            "Scheduled jobs cannot be started over HTTP: JOB_TRIGGER_TOKEN is not set.",
+            status_code=403,
+        )
+
+
+class InvalidJobTokenError(AppError):
+    def __init__(self) -> None:
+        super().__init__("NOT_AUTHENTICATED", "A valid X-Job-Token header is required.", 401)
+
+
+def require_job_token(
+    settings: AppSettings,
+    x_job_token: Annotated[str | None, Header(description="JOB_TRIGGER_TOKEN")] = None,
+) -> None:
+    """A machine token, not the user's JWT: the scheduler should not hold the password, and
+    access tokens expire after an hour."""
+    expected = settings.job_trigger_token
+    if expected is None:
+        raise JobTriggerDisabledError()
+    given = (x_job_token or "").encode()
+    if not secrets.compare_digest(given, expected.get_secret_value().encode()):
+        raise InvalidJobTokenError()

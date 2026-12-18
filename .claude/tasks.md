@@ -34,6 +34,7 @@ are the intended order and get their own task file when they come up.
 | 018 | GitHub synchronisation, idempotent sync events, conflict resolution | synchronization | P4 | ✅ Done ([018](tasks/018-github-sync.md)) |
 | 019 | Naukri update state machine, queue APIs, screenshot verification records | profile_optimizer | P5 | ✅ Done ([019](tasks/019-naukri-update-queue.md)) |
 | 020 | Hardening: offline workflows, error recovery, backup, security review; scheduling (APScheduler or Task Scheduler), including the `send-reminders` job from 010c | all | P6 | ✅ Done ([020](tasks/020-hardening.md)) |
+| 022 | [Host online: Render (API, Docker) + Neon (Postgres) + GitHub Actions (schedule); `scheduled-jobs/{job}/run`, `copy-database`](tasks/022-hosted-neon-render.md) | core, workflows, deploy | — | ✅ Done; 934 tests on SQLite, 933 + 1 skip on Postgres; Docker image smoke-tested; migration `0024` (audit step numbers) |
 | 021 | [Test suite speed: migrated template database per session, cheap argon2 in tests](tasks/021-test-speed.md) | tests | — | ✅ Done; 261 tests in about 13–19 s (was 52–61 s on the same machine); merged after 010c: 439 tests in 37 s (was 104 s) |
 
 The first delivery (001–005, see [plan.md](plan.md)) is complete: the frontend can start on

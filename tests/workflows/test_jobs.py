@@ -99,6 +99,8 @@ def test_collect_jobs_without_feeds_fails(settings: Settings, db_session: Sessio
 
 
 def test_backup_job(settings: Settings, db_session: Session, tmp_path: Path) -> None:
+    if not settings.database_url.startswith("sqlite"):
+        pytest.skip("the backup job copies a SQLite file; Postgres is backed up by copy-database")
     backup_dir = tmp_path / "backups"
     custom = make_settings(
         database_url=settings.database_url, backup_dir=str(backup_dir), backup_keep=2

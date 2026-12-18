@@ -1,0 +1,29 @@
+# Render Blueprint (task 022): New > Blueprint, pick this repository. Values marked
+# `sync: false` are secrets: Render asks for them when the Blueprint is first applied.
+services:
+  - type: web
+    name: career-platform-api
+    runtime: docker
+    plan: free
+    region: singapore  # nearest to Neon's Singapore region and to India
+    branch: main
+    healthCheckPath: /api/v1/health
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL  # Neon > Connect > the pooled connection string
+        sync: false
+      - key: JWT_SECRET_KEY  # uv run python -c "import secrets; print(secrets.token_urlsafe(48))"
+        sync: false
+      - key: JOB_TRIGGER_TOKEN  # the same value as the GitHub Actions secret
+        sync: false
+      - key: CORS_ALLOWED_ORIGINS  # JSON list, e.g. ["https://your-frontend.example"]
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: DOCS_ENABLED
+        value: "false"
+      - key: LOG_LEVEL
+        value: INFO
+      # Optional integrations: add in the dashboard when used.
+      # TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, TELEGRAM_USER_ID
+      # GITHUB_SYNC_REPO, GITHUB_SYNC_TOKEN

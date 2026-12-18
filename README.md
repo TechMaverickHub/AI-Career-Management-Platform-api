@@ -1,7 +1,8 @@
 # AI Career Management Platform API
 
-FastAPI backend for a personal, local AI career management platform. It is a single-user
-modular monolith that runs on one Windows machine. Project context, architecture and the task
+FastAPI backend for a personal AI career management platform. It is a single-user modular
+monolith that runs locally on SQLite, or hosted on Render with a Neon Postgres database
+(see [Hosting](#hosting-render--neon)). Project context, architecture and the task
 plan are in [.claude/](.claude/PROJECT.md).
 
 ## Quick start
@@ -37,8 +38,8 @@ Run commands from the repo root: the default database is `./data/career.db`, rel
 working directory. It holds personal data and is git-ignored. Copy it before applying
 migrations to real data.
 
-The API binds to `127.0.0.1` only. Exposing it on a network needs a separately reviewed
-security design.
+Locally the API binds to `127.0.0.1` only. The hosted setup below is the reviewed way to
+expose it ([task 022](.claude/tasks/022-hosted-neon-render.md)).
 
 ## Scheduled jobs and backups
 
@@ -55,6 +56,54 @@ powershell -ExecutionPolicy Bypass -File scripts\register-scheduled-tasks.ps1
 `BACKUP_KEEP` (8). To restore: stop the API, copy a backup over `data/career.db`, start the
 API. See [.claude/tasks/020-hardening.md](.claude/tasks/020-hardening.md) and
 [.claude/security-review.md](.claude/security-review.md).
+
+## Hosting (Render + Neon)
+
+The API runs on Render's free web service (Docker), the database is Neon's free Postgres, and
+GitHub Actions starts the scheduled jobs by calling the API. Design and tradeoffs:
+[.claude/tasks/022-hosted-neon-render.md](.claude/tasks/022-hosted-neon-render.md).
+
+1. **Neon.** Create a project (region: Asia Pacific, Singapore) and copy its connection
+   string (`postgresql://...?sslmode=require`).
+2. **Move the data.** Bring the local database up to date, then copy it; the command asks
+   for the Neon URL (hidden input), migrates Neon, copies every table and checks the counts.
+   Neon must be empty.
+
+   ```powershell
+   uv run alembic upgrade head
+   ```
+
+   ```powershell
+   uv run python -m app.cli copy-database
+   ```
+
+3. **Render.** New > Blueprint, pick this repository ([render.yaml](render.yaml)). Enter the
+   secrets it asks for: `DATABASE_URL` (Neon), a new random `JWT_SECRET_KEY`,
+   `JOB_TRIGGER_TOKEN` (random, 32+ characters), `CORS_ALLOWED_ORIGINS` (your frontend's
+   origin), `GROQ_API_KEY`. Telegram and GitHub sync variables are added in the dashboard
+   when used (`GITHUB_SYNC_TOKEN` instead of Credential Manager).
+4. **GitHub Actions.** In this repository's settings add the secrets `API_BASE_URL` (the
+   Render URL) and `JOB_TRIGGER_TOKEN` (same value), and the variables
+   `TELEGRAM_ENABLED` / `GITHUB_SYNC_ENABLED` set to `true` if used. The schedule is in
+   [.github/workflows/scheduled-jobs.yml](.github/workflows/scheduled-jobs.yml); scheduled
+   workflows only run from the default branch. "Run workflow" starts one job by hand.
+5. **Stop the local schedule**, or reminders and Telegram run twice:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File scripts\register-scheduled-tasks.ps1 -Unregister
+   ```
+
+Hosted behaviour to expect: the free instance sleeps after 15 idle minutes and the next
+request takes about a minute; Telegram commands are handled hourly; LLM calls use Groq only
+(Ollama is on your PC); `/docs` is off.
+
+**Backing up Neon** to a local SQLite file (the `backup` job only handles SQLite): point
+`DATABASE_URL` at Neon for one command and give a new file as the target, e.g.
+`sqlite:///./data/backups/neon-20261218.db`.
+
+```powershell
+$env:DATABASE_URL = Read-Host "Neon URL"; uv run python -m app.cli copy-database; Remove-Item Env:DATABASE_URL
+```
 
 ## Conventions
 

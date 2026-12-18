@@ -57,10 +57,12 @@ class ErrorEnvelope(BaseModel):
 
 _ERROR_DESCRIPTIONS = {
     401: "Not authenticated",
+    403: "Forbidden",
     404: "Not found",
     409: "Conflict",
     422: "Validation error",
     429: "Too many attempts",
+    500: "Server error",
     502: "External service failed",
     503: "Service unavailable",
 }

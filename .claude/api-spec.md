@@ -3,7 +3,8 @@
 A compact index. The machine contract is the live OpenAPI schema at `/openapi.json` (Swagger
 UI at `/docs`). Update both when an endpoint changes.
 
-Base URL: `http://127.0.0.1:8000/api/v1`. Single user: every endpoint except `auth/login` and
+Base URL: `http://127.0.0.1:8000/api/v1` locally, `https://<service>.onrender.com/api/v1`
+hosted (task 022; `/docs` and `/openapi.json` are off there, `DOCS_ENABLED=false`). Single user: every endpoint except `auth/login` and
 the health checks needs `Authorization: Bearer <token>`. The Task column names the task that
 builds the endpoint; ✅ marks endpoints that exist.
 
@@ -237,7 +238,13 @@ Configuration: `.env` `GITHUB_SYNC_REPO` (`owner/name`, a private repository the
 `ai-career-platform/github`): the token is read from Windows Credential Manager at startup
 (`cmdkey /generic:ai-career-platform/github /user:token /pass:<fine-grained token with
 Contents read/write on that repository>`). CLI: `uv run python -m app.cli github-sync` (push,
-then pull; scheduled in task 020).
+then pull; scheduled in task 020). Hosted (022): `GITHUB_SYNC_TOKEN` replaces Credential
+Manager.
+
+## scheduled-jobs
+| Method | Path | Notes | Task |
+|---|---|---|---|
+| POST | `scheduled-jobs/{job}/run` | **Machine token, not the user's JWT**: header `X-Job-Token` = `JOB_TRIGGER_TOKEN`. `job` one of `send-reminders`, `collect-jobs`, `telegram-deliver`, `telegram-poll`, `github-sync`, `backup` (else 422). Runs the job to completion through the same runner as the CLI → `{job, summary}`, audited `job.completed {job, duration_ms}`. A failing job → 500 `JOB_FAILED`, `details [{field: <job>, message: <the job's error code>}]`, audited `job.failed`. Missing or wrong token → 401 `NOT_AUTHENTICATED`; `JOB_TRIGGER_TOKEN` not set → 403 `JOB_TRIGGER_DISABLED`. Every job is idempotent; called by `.github/workflows/scheduled-jobs.yml` | 022 ✅ |
 
 ## settings and health
 | Method | Path | Notes | Task |
@@ -263,6 +270,8 @@ then pull; scheduled in task 020).
 | `PROVIDER_UNAVAILABLE` | 503 | Every allowed LLM provider failed after its retry and the fallback (task 013; raised by `llm_service`, used by the agents from 014) |
 | `PROVIDER_QUOTA_EXCEEDED` | 503 | A provider returned 429 (free-tier rate limit or quota); the call stops, `details[0]` names the provider. Never falls back to paid usage (task 013) |
 | `INTEGRATION_ERROR` | 502 | Telegram (017) or GitHub (018) failure; `details[0]` `{field: integration, message: kind}` (Telegram kinds: `unauthorized`, `rate_limited`, `rejected`, `unavailable`, `malformed`). Job source failures happen in the background and are recorded on the collection run and the feed instead (016) |
+| `JOB_FAILED` | 500 | A scheduled job started over HTTP failed; `details[0]` `{field: job, message: its error code}` (task 022) |
+| `JOB_TRIGGER_DISABLED` | 403 | `scheduled-jobs/{job}/run` while `JOB_TRIGGER_TOKEN` is not set (task 022) |
 | `DATABASE_UNAVAILABLE` | 503 | The database cannot be reached (health check; task 002) |
 | `DATABASE_ERROR` | 500 | Unexpected database failure (logged with request id) |
 | `INTERNAL_ERROR` | 500 | Anything unhandled (logged with request id) |

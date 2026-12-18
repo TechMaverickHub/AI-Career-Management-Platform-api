@@ -235,5 +235,8 @@ Do not assume requirements that are not documented.
 - Scheduled jobs (020): `uv run python -m app.cli <job>` with `send-reminders`, `collect-jobs`,
   `telegram-deliver`, `telegram-poll`, `github-sync`, `backup`; registered by
   `scripts/register-scheduled-tasks.ps1` (the user runs it)
-- Test: `uv run pytest -q`
+- Copy the database (022): `uv run python -m app.cli copy-database` (target URL prompted)
+- Hosted (022): Render + Neon + GitHub Actions; see README "Hosting" and
+  `.claude/tasks/022-hosted-neon-render.md`
+- Test: `uv run pytest -q`; against Postgres: set `TEST_POSTGRES_URL` to a server's admin URL
 - Lint: `uv run ruff check .` and `uv run ruff format --check .`

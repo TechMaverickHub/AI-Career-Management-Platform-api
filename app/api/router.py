@@ -17,6 +17,7 @@ from app.api.v1 import (
     notifications,
     profile_optimizer,
     recruiters,
+    scheduled_jobs,
     settings,
     skills,
     sync,
@@ -47,3 +48,4 @@ api_router.include_router(settings.router)
 api_router.include_router(assistant.router)
 api_router.include_router(telegram.router)
 api_router.include_router(sync.router)
+api_router.include_router(scheduled_jobs.router)

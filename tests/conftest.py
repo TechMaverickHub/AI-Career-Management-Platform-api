@@ -1,7 +1,14 @@
 """Shared fixtures: a migrated temporary database, settings isolated from .env, an app,
-the local user and auth headers."""
+the local user and auth headers.
 
+The default run uses SQLite files. With TEST_POSTGRES_URL set to a Postgres server (an admin
+connection, e.g. `postgresql+psycopg://postgres:postgres@127.0.0.1:55432/postgres`), every
+test that uses `database_url` gets its own Postgres database instead (task 022).
+"""
+
+import os
 import shutil
+import uuid
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -13,10 +20,11 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pwdlib import PasswordHash
 from pwdlib.hashers.argon2 import Argon2Hasher
+from sqlalchemy import create_engine, make_url, text
 from sqlalchemy.orm import Session
 
 from app.core import security
-from app.core.config import Settings
+from app.core.config import Settings, normalize_database_url
 from app.integrations.jobs.registry import SOURCE_NAMES
 from app.integrations.llm.registry import PROVIDER_NAMES
 from app.main import create_app
@@ -29,6 +37,8 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 TEST_SECRET = "test-signing-key-" * 3
 TEST_USERNAME = "owner"
 TEST_PASSWORD = "correct horse battery"
+POSTGRES_ADMIN_URL = normalize_database_url(os.environ.get("TEST_POSTGRES_URL", ""))
+POSTGRES_TEMPLATE = "career_test_template"
 
 # Still argon2id, at the lowest cost argon2 accepts: production's cost is a property of
 # app/core/security.py, not of what the tests check, and it was most of the suite's time.
@@ -51,6 +61,8 @@ def make_settings(**overrides: Any) -> Settings:
     values: dict[str, Any] = {
         "jwt_secret_key": TEST_SECRET,
         "groq_api_key": None,
+        "github_sync_token": None,
+        "job_trigger_token": None,
         "cors_allowed_origins": [ALLOWED_ORIGIN],
         **overrides,
     }
@@ -64,24 +76,53 @@ def cheap_password_hash() -> Iterator[None]:
         yield
 
 
-@pytest.fixture(scope="session")
-def migrated_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """One SQLite file migrated to head, the same way the real database is built.
+def postgres_url(database: str) -> str:
+    url = make_url(POSTGRES_ADMIN_URL).set(database=database)
+    return url.render_as_string(hide_password=False)
 
-    Alembic disposes its engine when done, which checkpoints the WAL into the file, so the
-    file alone is a complete copy.
+
+def postgres_admin(*statements: str) -> None:
+    """CREATE / DROP DATABASE cannot run inside a transaction."""
+    engine = create_engine(POSTGRES_ADMIN_URL, isolation_level="AUTOCOMMIT")
+    try:
+        with engine.connect() as connection:
+            for statement in statements:
+                connection.execute(text(statement))
+    finally:
+        engine.dispose()
+
+
+@pytest.fixture(scope="session")
+def migrated_template(tmp_path_factory: pytest.TempPathFactory) -> str:
+    """One database migrated to head, the same way the real database is built.
+
+    SQLite: Alembic disposes its engine when done, which checkpoints the WAL into the file, so
+    the file alone is a complete copy. Postgres: a template database for CREATE DATABASE.
     """
-    path = tmp_path_factory.mktemp("template") / "template.db"
-    command.upgrade(alembic_config(sqlite_url(path)), "head")
-    return path
+    if POSTGRES_ADMIN_URL:
+        postgres_admin(
+            f"DROP DATABASE IF EXISTS {POSTGRES_TEMPLATE} WITH (FORCE)",
+            f"CREATE DATABASE {POSTGRES_TEMPLATE}",
+        )
+        url = postgres_url(POSTGRES_TEMPLATE)
+    else:
+        url = sqlite_url(tmp_path_factory.mktemp("template") / "template.db")
+    command.upgrade(alembic_config(url), "head")
+    return url
 
 
 @pytest.fixture
-def database_url(tmp_path: Path, migrated_template: Path) -> str:
+def database_url(tmp_path: Path, migrated_template: str) -> Iterator[str]:
     """A fresh copy of the migrated template, so every test still has its own database."""
-    path = tmp_path / "test.db"
-    shutil.copyfile(migrated_template, path)
-    return sqlite_url(path)
+    if not POSTGRES_ADMIN_URL:
+        path = tmp_path / "test.db"
+        shutil.copyfile(make_url(migrated_template).database or "", path)
+        yield sqlite_url(path)
+        return
+    name = f"career_test_{uuid.uuid4().hex[:12]}"
+    postgres_admin(f"CREATE DATABASE {name} TEMPLATE {POSTGRES_TEMPLATE}")
+    yield postgres_url(name)
+    postgres_admin(f"DROP DATABASE IF EXISTS {name} WITH (FORCE)")
 
 
 @pytest.fixture

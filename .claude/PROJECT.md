@@ -16,8 +16,9 @@ change) is a draft that waits for explicit approval.
    over structured features. The LLM only writes the explanation; it never assigns the score.
 3. **Safe AI assistance.** AI output is validated before it is stored, built from sanitized
    input only, traced in an audit log, and never acts on the user's behalf without approval.
-4. **Offline-first operation.** The app works locally on Windows; cloud pieces (GitHub
-   Actions, Telegram) exchange only sanitized records through explicit synchronisation.
+4. **Local or hosted.** The app works locally on Windows (SQLite), or hosted on Render with a
+   Neon Postgres database so it keeps running while the PC is off (task 022). GitHub and
+   Telegram still receive only sanitized records.
 
 ## This repo: `AI-Career-Management-Platform-api`
 
@@ -46,15 +47,18 @@ When code and docs disagree, the code plus the task docs describe what exists.
 
 ## Constraints
 
-- **Local and low cost.** Runs on one Windows machine. SQLite, no Redis, Kafka, Celery or
-  Kubernetes. LLM calls use free-tier providers only and never fall back to a paid model.
+- **Low cost.** Locally one Windows machine with SQLite; hosted, free tiers only (Render web
+  service, Neon Postgres, GitHub Actions). No Redis, Kafka, Celery or Kubernetes. LLM calls
+  use free-tier providers only and never fall back to a paid model.
 - **Privacy.** Personal contact details, recruiter contact details, original resumes,
-  screenshots and private conversations never leave the machine. Only sanitized content is
-  sent to an LLM or to GitHub.
-- **Local binding.** The API binds to `127.0.0.1`. Exposing it publicly needs a separately
-  reviewed security design.
-- **No secrets in the repo.** Everything comes from `.env` (see `.env.example`); GitHub tokens
-  live in Windows Credential Manager.
+  screenshots and private conversations stay in the app's own database: the local SQLite file,
+  or, hosted, Neon (the user's decision in task 022). They are never sent to an LLM, to GitHub
+  or to Telegram; only sanitized content is.
+- **Binding.** Locally the API binds to `127.0.0.1`. The hosted instance is public behind
+  Render's HTTPS, with the controls reviewed in task 022.
+- **No secrets in the repo.** Everything comes from `.env` (see `.env.example`), or on Render
+  from its secret environment variables; locally GitHub tokens live in Windows Credential
+  Manager.
 - **Honest scope.** Do not invent integration capabilities. The backend coordinates browser
   automation through states and queues; it does not drive the user's browser from an API
   request, and it never clicks Save on Naukri.

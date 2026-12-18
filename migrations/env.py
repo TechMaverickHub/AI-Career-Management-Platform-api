@@ -1,7 +1,10 @@
-"""Alembic environment: the app's settings, models and logging, batch mode for SQLite."""
+"""Alembic environment: the app's settings, models and logging, batch mode for SQLite.
+
+Batch mode is a no-op on Postgres (task 022): Alembic issues plain ALTER statements there.
+"""
 
 from alembic import context
-from sqlalchemy import text
+from sqlalchemy import Connection, text
 
 import app.models  # noqa: F401  (registers every model on Base.metadata)
 from app.core.config import get_settings
@@ -46,6 +49,16 @@ def run_migrations_offline() -> None:
         context.run_migrations()
 
 
+def _check_sqlite_foreign_keys(connection: Connection) -> None:
+    """SQLite migrates with foreign keys off, so check them once at the end. Postgres keeps
+    them on throughout and needs no check."""
+    if connection.dialect.name != "sqlite":
+        return
+    violations = connection.execute(text("PRAGMA foreign_key_check")).fetchall()
+    if violations:
+        raise RuntimeError(f"Migration left foreign key violations: {violations}")
+
+
 def run_migrations_online() -> None:
     # Foreign keys off while tables are recreated, then verified once at the end.
     engine = create_db_engine(database_url, enforce_foreign_keys=False)
@@ -54,9 +67,7 @@ def run_migrations_online() -> None:
             context.configure(connection=connection, **MIGRATION_OPTIONS)
             with context.begin_transaction():
                 context.run_migrations()
-                violations = connection.execute(text("PRAGMA foreign_key_check")).fetchall()
-                if violations:
-                    raise RuntimeError(f"Migration left foreign key violations: {violations}")
+                _check_sqlite_foreign_keys(connection)
     finally:
         engine.dispose()
 

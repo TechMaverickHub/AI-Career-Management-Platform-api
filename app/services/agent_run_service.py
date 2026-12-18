@@ -47,6 +47,7 @@ def log(session: Session, run_id: str, entry: AuditEntry) -> None:
         session,
         AgentAuditLog(
             agent_run_id=run_id,
+            step=repository.next_step(session, run_id),
             event_type=entry.event_type,
             sanitized_input_reference=entry.input_reference,
             sanitized_output_reference=entry.output_reference,

@@ -31,10 +31,24 @@ or an endpoint that sends data out is added.
 | Concurrency | Queue claims are atomic (`UPDATE ... WHERE status IN`); one collection run at a time; idempotency keys on reminders, sync events, queue items | ✅ |
 | Backups | Online backup API, integrity-checked, kept under git-ignored `data/backups/`; restore is manual | ✅ (020) |
 
+## Task 022: hosted on Render + Neon
+
+| Area | Check | Result |
+|---|---|---|
+| Network exposure | Public HTTPS (Render terminates TLS); one Uvicorn worker; `/docs`, `/redoc`, `/openapi.json` off (`DOCS_ENABLED=false` in `render.yaml`) | ✅ |
+| Job trigger | `X-Job-Token`, ≥ 32 chars, `secrets.compare_digest`; off (403) unless configured; the user's JWT is not accepted; job names are an enum | ✅ (`tests/api/test_scheduled_jobs.py`) |
+| Data leaving the machine | Personal data now lives in Neon and passes through Render (user's decision). GitHub Actions sends only job names and receives summaries (counts); no database URL or data on GitHub's runners | ✅ |
+| Secrets | Render env vars (`sync: false` in the Blueprint) and Actions secrets; none in the repo or image (`.dockerignore` excludes `.env`, `data/`) | ✅ |
+| GitHub token | `GITHUB_SYNC_TOKEN` (not the common `GITHUB_TOKEN` name, so a developer's own token is never picked up) | ✅ |
+| Container | Non-root user; only `app/`, `migrations/`, `prompts/` and the locked dependencies | ✅ |
+| Database copy | Target URL prompted with hidden input, never an argument; refuses a non-empty target; one transaction | ✅ |
+
 ## Not covered (future work)
 
 - Dependency vulnerability scanning: no scanner is installed (no new package added in 020).
   When wanted: `uvx pip-audit` (downloads the tool) against `uv.lock`.
 - Encryption at rest of `data/career.db` and its backups (relies on the Windows account and
   disk encryption such as BitLocker).
-- Exposing the API beyond `127.0.0.1` needs its own reviewed design (PROJECT.md).
+- Login limiting is per username; a public instance can be made to spend CPU on argon2
+  checks for random usernames. An IP-based limit is the next step (task 022 future work).
+- Anything wider than the task-022 setup (more users, other hosts) needs its own review.

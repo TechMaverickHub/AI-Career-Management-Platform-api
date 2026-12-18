@@ -103,6 +103,16 @@ def test_configured_only_with_a_valid_repo_and_a_stored_token() -> None:
     assert build_github(make_settings(github_sync_repo="owner/../x/y"), tokens.get) is None
 
 
+def test_a_hosted_token_setting_takes_precedence_over_credential_manager() -> None:
+    unused = {"ai-career-platform/github": "stored-token"}
+    settings = make_settings(github_sync_repo=REPO, github_sync_token=f" {TOKEN}\n")
+
+    link = build_github(settings, unused.get)
+
+    assert link is not None
+    assert link.gateway._client.headers["Authorization"] == f"Bearer {TOKEN}"
+
+
 def test_credential_decoding() -> None:
     assert _decode("tok€n".encode("utf-16-le")) == "tok€n"
     assert _decode(b"plain-token") == "plain-token"

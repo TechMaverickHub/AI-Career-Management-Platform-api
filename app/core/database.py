@@ -1,4 +1,4 @@
-"""SQLite engine and sessions: connection pragmas, the request session, the health query."""
+"""Engine and sessions: SQLite pragmas or Postgres pooling, request session, health query."""
 
 import logging
 from collections.abc import Iterator
@@ -33,13 +33,20 @@ class DatabaseUnavailableError(AppError):
 
 
 def create_db_engine(database_url: str, *, enforce_foreign_keys: bool = True) -> Engine:
-    """Build an engine whose every connection gets the pragmas.
+    """Build an engine for SQLite (local) or Postgres (hosted, task 022)."""
+    url = make_url(database_url)
+    if url.get_backend_name() == "sqlite":
+        return _sqlite_engine(url, enforce_foreign_keys)
+    # Neon suspends idle compute and drops its connections: test each one before use and
+    # replace it well before Neon's idle timeout.
+    return create_engine(url, pool_pre_ping=True, pool_recycle=300)
 
-    SQLite ignores foreign keys unless each connection turns them on. Migrations turn them
+
+def _sqlite_engine(url: URL, enforce_foreign_keys: bool) -> Engine:
+    """SQLite ignores foreign keys unless each connection turns them on. Migrations turn them
     off: a batch migration drops and recreates tables, and with enforcement on, dropping a
     parent table would cascade-delete its children's rows.
     """
-    url = make_url(database_url)
     _ensure_parent_directory(url)
     # FastAPI may use one session from different threadpool threads (one request at a time).
     engine = create_engine(url, connect_args={"check_same_thread": False})

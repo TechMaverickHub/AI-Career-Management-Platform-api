@@ -1,6 +1,7 @@
 # AI Career Management Platform API — Database Schema
 
-SQLite, managed **only** through SQLAlchemy 2.0 models and Alembic migrations. Raw SQL appears
+SQLite locally, Postgres (Neon) when hosted (task 022): the same models and migrations serve
+both, with no schema change. Managed **only** through SQLAlchemy 2.0 models and Alembic migrations. Raw SQL appears
 only inside migrations (pragmas, indexes, batch rewrites).
 
 > Status: migrations `0001_baseline` (task 002), `0002_auth` (task 003),
@@ -226,7 +227,9 @@ only inside migrations (pragmas, indexes, batch rewrites).
   conversation_messages` SET NULL, `created_at`, `updated_at`. Approval drafts live in
   `profile_recommendations` (section `career_memory`, `entity_id` = memory id,
   `proposed_changes {action: create|update, kind?, content?}`).
-- **agent_audit_logs**: `id`, `agent_run_id FK` CASCADE, `event_type` (`run.started`,
+- **agent_audit_logs**: `id`, `agent_run_id FK` CASCADE, `step INT` (1, 2, ... per run,
+  UNIQUE with `agent_run_id`; the order steps happened in, added in 022, migration `0024`,
+  which numbered existing rows by timestamp then SQLite rowid), `event_type` (`run.started`,
   `node.<name>`, `run.paused`, `approvals.resolved`, `decision.applied`, `run.completed`,
   `run.failed`), `sanitized_input_reference`,
   `sanitized_output_reference` (`conversation_messages:{id}`), `sources JSON`,
@@ -250,6 +253,20 @@ only inside migrations (pragmas, indexes, batch rewrites).
   (`{path: sha}` this app last wrote; a different remote sha is a conflict).
 - `profile_approvals.decided_by` CHECK gains `github` (same migration; downgrade rewrites
   `github` decisions to `api`).
+
+## Postgres (task 022)
+
+- Driver `psycopg` (3); `postgres://` and `postgresql://` URLs are rewritten to
+  `postgresql+psycopg://` by the settings.
+- Batch migrations run as plain `ALTER` statements on Postgres; the SQLite-only
+  `PRAGMA foreign_key_check` is skipped there (Postgres enforces foreign keys throughout).
+- `UTCDateTime` stores naive UTC in `timestamp without time zone`, as on SQLite.
+- Postgres enforces `VARCHAR` lengths and compares strings case-sensitively; the app already
+  bounds lengths in its schemas and searches with `lower()`. The full suite runs on Postgres
+  with `TEST_POSTGRES_URL`.
+- `python -m app.cli copy-database` copies every table between any two of these databases
+  (into Neon once; Neon into a local file as its backup). The SQLite `backup` job does not
+  apply to Postgres.
 
 ## Migration discipline
 

@@ -120,8 +120,8 @@ def test_a_failed_send_keeps_reminders_undelivered(
         {"chat_id": 1},  # another chat
         {"sender_id": 1},  # another person in the chat
         {"forwarded": True},
-        {"date": int((utc_now() - timedelta(minutes=11)).timestamp())},  # stale
-        {"date": int((utc_now() + timedelta(minutes=5)).timestamp())},  # from the future
+        {"date": timedelta(minutes=-11)},  # stale
+        {"date": timedelta(minutes=5)},  # from the future
     ],
 )
 def test_unverified_messages_are_ignored(
@@ -130,6 +130,10 @@ def test_unverified_messages_are_ignored(
     telegram: FakeTelegram,
     overrides: dict[str, Any],
 ) -> None:
+    if isinstance(overrides.get("date"), timedelta):
+        # Relative to when the test runs, not when it was collected: a slow run would
+        # otherwise turn "five minutes from now" into the past.
+        overrides = {"date": int((utc_now() + overrides["date"]).timestamp())}
     pending = _setup(client, auth_headers)["headline"]
     telegram.updates = [_message(1, f"/approve {pending['id'][:8]}", **overrides)]
 

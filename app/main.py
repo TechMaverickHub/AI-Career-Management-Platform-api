@@ -38,6 +38,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         version=__version__,
         description="Local backend for a personal career management platform.",
         lifespan=lifespan,
+        # A public instance need not publish its own map (task 022).
+        docs_url="/docs" if settings.docs_enabled else None,
+        redoc_url="/redoc" if settings.docs_enabled else None,
+        openapi_url="/openapi.json" if settings.docs_enabled else None,
     )
     # Per-app state, so tests get an isolated database and limiter by passing other settings.
     app.state.settings = settings

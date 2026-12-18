@@ -1,0 +1,76 @@
+# Scheduled jobs for the hosted API (task 022). Each step only sends an HTTP request: the job
+# runs on Render against Neon, so no personal data passes through GitHub's runners.
+#
+# Secrets: API_BASE_URL (e.g. https://career-platform-api.onrender.com), JOB_TRIGGER_TOKEN.
+# Variables (optional, "true" to enable): TELEGRAM_ENABLED, GITHUB_SYNC_ENABLED.
+# Cron is UTC and best-effort: GitHub may start a run some minutes late. IST = UTC + 5:30.
+name: scheduled-jobs
+
+on:
+  schedule:
+    - cron: "0 4 * * *"    # 09:30 IST: reminders, then the Telegram digest
+    - cron: "30 3 * * 1"   # 09:00 IST Mondays: job collection
+    - cron: "15 * * * *"   # hourly: Telegram commands, GitHub sync
+  workflow_dispatch:
+    inputs:
+      job:
+        description: Job to run now
+        required: true
+        type: choice
+        options: [send-reminders, telegram-deliver, telegram-poll, github-sync, collect-jobs]
+
+permissions: {}
+
+concurrency:
+  group: scheduled-jobs
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      API: ${{ secrets.API_BASE_URL }}
+      TOKEN: ${{ secrets.JOB_TRIGGER_TOKEN }}
+      SCHEDULE: ${{ github.event.schedule }}
+      MANUAL_JOB: ${{ inputs.job }}
+      TELEGRAM: ${{ vars.TELEGRAM_ENABLED }}
+      GITHUB_SYNC: ${{ vars.GITHUB_SYNC_ENABLED }}
+    steps:
+      - name: Choose jobs
+        id: pick
+        run: |
+          case "$SCHEDULE" in
+            "0 4 * * *")  jobs="send-reminders"; [ "$TELEGRAM" = "true" ] && jobs="$jobs telegram-deliver" ;;
+            "30 3 * * 1") jobs="collect-jobs" ;;
+            "15 * * * *")
+              jobs=""
+              [ "$TELEGRAM" = "true" ] && jobs="telegram-poll"
+              [ "$GITHUB_SYNC" = "true" ] && jobs="$jobs github-sync" ;;
+            *) jobs="$MANUAL_JOB" ;;
+          esac
+          echo "jobs=$(echo $jobs)" >> "$GITHUB_OUTPUT"
+
+      - name: Wake the API
+        if: steps.pick.outputs.jobs != ''
+        # A sleeping free instance takes about a minute to start.
+        run: |
+          curl --silent --show-error --fail --output /dev/null \
+            --retry 8 --retry-delay 15 --retry-all-errors --max-time 30 \
+            "$API/api/v1/health"
+
+      - name: Run jobs
+        if: steps.pick.outputs.jobs != ''
+        # One POST per job, no retry: jobs are idempotent and the next scheduled run retries.
+        env:
+          JOBS: ${{ steps.pick.outputs.jobs }}
+        run: |
+          failed=0
+          for job in $JOBS; do
+            echo "::group::$job"
+            curl --silent --show-error --fail-with-body --max-time 900 -X POST \
+              -H "X-Job-Token: $TOKEN" "$API/api/v1/scheduled-jobs/$job/run" || failed=1
+            echo
+            echo "::endgroup::"
+          done
+          exit $failed

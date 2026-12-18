@@ -133,11 +133,15 @@ def build_github(
     read_token: TokenReader = read_generic_credential,
     transport: httpx.BaseTransport | None = None,
 ) -> GitHubLink | None:
-    """None unless a valid repo is set and its token is in Credential Manager."""
+    """None unless a valid repo is set and a token is available: GITHUB_SYNC_TOKEN when set (the
+    hosted instance), else Credential Manager."""
     repo = settings.github_sync_repo
     if not repo or not REPO_PATTERN.match(repo):
         return None
-    token = read_token(settings.github_token_credential)
+    if settings.github_sync_token is not None:
+        token = settings.github_sync_token.get_secret_value().strip()
+    else:
+        token = read_token(settings.github_token_credential)
     if not token:
         return None
     client = GitHubClient(repo, settings.github_sync_branch, token, transport)
