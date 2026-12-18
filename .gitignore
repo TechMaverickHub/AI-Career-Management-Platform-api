@@ -227,3 +227,6 @@ data/
 *.db
 *.db-wal
 *.db-shm
+
+# Claude Code project files: kept locally, not in git.
+.claude/
