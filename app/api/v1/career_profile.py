@@ -3,14 +3,16 @@
 from fastapi import APIRouter
 
 from app.core.database import DbSession
-from app.core.dependencies import CurrentUser
+from app.core.dependencies import CurrentUser, LLMProviders
 from app.schemas.career_profile import (
     CareerProfileInput,
     CareerProfileResponse,
     ProfileSnapshotResponse,
 )
 from app.schemas.common import Envelope, Pagination, error_responses, page_meta, success_response
+from app.schemas.resume import ResumeExtractionInput, ResumeExtractionResponse
 from app.services import career_profile_service as service
+from app.services import resume_import_service
 from app.services.career_profile_service import SnapshotSource
 
 router = APIRouter(prefix="/career-profile", tags=["career-profile"])
@@ -69,3 +71,24 @@ def list_profile_snapshots(
         [ProfileSnapshotResponse.model_validate(s) for s in snapshots],
         meta=page_meta(page, total),
     )
+
+
+@router.post(
+    "/resume/extract-skills",
+    summary="Propose skills from resume text (nothing is saved)",
+    description=(
+        "The client converts the resume to Markdown. The LLM proposes skills; each name and "
+        "`evidence_excerpt` must occur in the resume text, or the reply is rejected and retried. "
+        "Only the first 24,000 characters are analysed (`truncated`). The text is sanitized "
+        "before it leaves the server and is never stored. Save approved proposals with "
+        "`POST /skills` (always unverified). 503 `PROVIDER_UNAVAILABLE` or "
+        "`PROVIDER_QUOTA_EXCEEDED`."
+    ),
+    responses=error_responses(401, 422, 503),
+)
+def extract_resume_skills(
+    body: ResumeExtractionInput, _: CurrentUser, db: DbSession, providers: LLMProviders
+) -> Envelope[ResumeExtractionResponse]:
+    extraction = resume_import_service.extract_skills(db, providers, body.markdown)
+    data = ResumeExtractionResponse(skills=extraction.skills, truncated=extraction.truncated)
+    return success_response(data, message="Skills proposed.")
