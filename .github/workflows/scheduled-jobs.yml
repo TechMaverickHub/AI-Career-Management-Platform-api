@@ -2,7 +2,7 @@
 # runs on Render against Neon, so no personal data passes through GitHub's runners.
 #
 # Secrets: API_BASE_URL (e.g. https://career-platform-api.onrender.com), JOB_TRIGGER_TOKEN.
-# Variables (optional, "true" to enable): TELEGRAM_ENABLED, GITHUB_SYNC_ENABLED.
+# Variables (optional, "true" to enable): TELEGRAM_ENABLED, SYNC_GITHUB_ENABLED.
 # Cron is UTC and best-effort: GitHub may start a run some minutes late. IST = UTC + 5:30.
 name: scheduled-jobs
 
@@ -35,7 +35,7 @@ jobs:
       SCHEDULE: ${{ github.event.schedule }}
       MANUAL_JOB: ${{ inputs.job }}
       TELEGRAM: ${{ vars.TELEGRAM_ENABLED }}
-      GITHUB_SYNC: ${{ vars.GITHUB_SYNC_ENABLED }}
+      GITHUB_SYNC: ${{ vars.SYNC_GITHUB_ENABLED }}
     steps:
       - name: Choose jobs
         id: pick

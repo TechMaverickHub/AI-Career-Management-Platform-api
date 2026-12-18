@@ -84,7 +84,7 @@ GitHub Actions starts the scheduled jobs by calling the API. Design and tradeoff
    when used (`GITHUB_SYNC_TOKEN` instead of Credential Manager).
 4. **GitHub Actions.** In this repository's settings add the secrets `API_BASE_URL` (the
    Render URL) and `JOB_TRIGGER_TOKEN` (same value), and the variables
-   `TELEGRAM_ENABLED` / `GITHUB_SYNC_ENABLED` set to `true` if used. The schedule is in
+   `TELEGRAM_ENABLED` / `SYNC_GITHUB_ENABLED` set to `true` if used. The schedule is in
    [.github/workflows/scheduled-jobs.yml](.github/workflows/scheduled-jobs.yml); scheduled
    workflows only run from the default branch. "Run workflow" starts one job by hand.
 5. **Stop the local schedule**, or reminders and Telegram run twice:
