@@ -1,5 +1,6 @@
 """Resume skill proposals: truncate, ask the agent, audit counts. Nothing is stored."""
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 
@@ -14,6 +15,11 @@ from app.services import audit_service
 MAX_ANALYSED_CHARS = 24_000
 
 
+# Word/PDF converters inline icons and logos as base64 data URIs. They carry no skills but
+# fill the character budget (and the provider's token limit), cutting off the real text.
+_EMBEDDED_IMAGE = re.compile(r"!\[[^\]]*\]\(data:[^)]*\)")
+
+
 @dataclass(frozen=True)
 class Extraction:
     skills: list[ExtractedSkill]
@@ -23,6 +29,7 @@ class Extraction:
 def extract_skills(
     session: Session, providers: Mapping[str, LLMProvider], markdown: str
 ) -> Extraction:
+    markdown = _EMBEDDED_IMAGE.sub("", markdown)
     truncated = len(markdown) > MAX_ANALYSED_CHARS
     result = resume_skill_extractor.extract(session, providers, markdown[:MAX_ANALYSED_CHARS])
     # Counts only: the resume text and the skills it names stay out of the audit log.

@@ -116,6 +116,19 @@ def test_only_the_start_of_a_long_resume_is_analysed(
     assert "TAIL_MARKER" not in groq.requests[0].user
 
 
+def test_embedded_images_do_not_use_the_analysis_budget(
+    client: TestClient, auth_headers: dict[str, str], groq: FakeProvider
+) -> None:
+    groq.script = [REPLY]
+    image = "![](data:image/png;base64," + "A+/" * MAX_ANALYSED_CHARS + ")"
+
+    response = _extract(client, auth_headers, image + "\n" + MARKDOWN)
+
+    assert response.json()["data"]["truncated"] is False
+    assert "base64" not in groq.requests[0].user
+    assert "Kubernetes" in groq.requests[0].user
+
+
 def test_a_provider_failure_is_a_503(
     client: TestClient, auth_headers: dict[str, str], groq: FakeProvider
 ) -> None:
