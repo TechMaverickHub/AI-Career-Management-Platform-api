@@ -13,6 +13,12 @@ from pydantic import SecretStr
 from app.integrations.llm.base import HealthStatus, LLMRequest, LLMResponse, ProviderHealth
 from app.integrations.llm.errors import ProviderError
 
+# Reasoning models (gpt-oss) spend the provider's default 2048 completion tokens thinking, and
+# Groq then fails the call with an empty reply (400 json_validate_failed). Extraction needs
+# little reasoning, so keep it low and leave room for the JSON.
+_REASONING_EFFORT = "low"
+_MAX_COMPLETION_TOKENS = 4096
+
 _HEALTH_BY_KIND: dict[str, HealthStatus] = {"unavailable": "unreachable", "auth": "unauthorized"}
 
 
@@ -47,6 +53,8 @@ class OpenAICompatibleProvider:
                 {"role": "system", "content": request.system},
                 {"role": "user", "content": request.user},
             ],
+            "reasoning_effort": _REASONING_EFFORT,
+            "max_completion_tokens": _MAX_COMPLETION_TOKENS,
             "response_format": {
                 "type": "json_schema",
                 "json_schema": {

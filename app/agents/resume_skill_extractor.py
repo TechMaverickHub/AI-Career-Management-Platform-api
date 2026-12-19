@@ -6,13 +6,16 @@ A reply that breaks a rule is invalid, and llm_service retries or falls back.
 """
 
 from collections.abc import Mapping
+from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, model_validator
 from sqlalchemy.orm import Session
 
 from app.integrations.llm.base import LLMProvider
 from app.integrations.llm.prompts import load_prompt
-from app.schemas.resume import ExtractedSkill
+from app.models.skill import Proficiency
+from app.schemas.resume import MAX_EXCERPT_CHARS, ExtractedSkill
+from app.schemas.skills import Category
 from app.services import llm_service
 from app.services.llm_service import StructuredResult
 from app.utils.sanitization import sanitize_text
@@ -26,10 +29,19 @@ def normalise(text: str) -> str:
     return " ".join(text.split()).casefold()
 
 
+class ProposedSkill(ExtractedSkill):
+    """The LLM-facing shape: strict structured outputs (Groq gpt-oss) reject a schema whose
+    properties are not all required, so the optional fields are required-but-nullable here."""
+
+    category: Category | None
+    proficiency: Proficiency | None
+    evidence_excerpt: Annotated[str, Field(min_length=1, max_length=MAX_EXCERPT_CHARS)] | None
+
+
 class ResumeSkillsOutput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    skills: list[ExtractedSkill] = Field(max_length=MAX_SKILLS)
+    skills: list[ProposedSkill] = Field(max_length=MAX_SKILLS)
 
     @model_validator(mode="after")
     def only_supported_claims(self, info: ValidationInfo) -> "ResumeSkillsOutput":

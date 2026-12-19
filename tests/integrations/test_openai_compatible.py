@@ -59,6 +59,8 @@ def test_generate_sends_a_strict_json_schema_request() -> None:
     assert [m["role"] for m in body["messages"]] == ["system", "user"]
     assert body["response_format"]["type"] == "json_schema"
     assert body["response_format"]["json_schema"]["strict"] is True
+    assert body["reasoning_effort"] == "low"
+    assert body["max_completion_tokens"] >= 4096
     assert body["response_format"]["json_schema"]["schema"] == REQUEST.output_schema
 
 
