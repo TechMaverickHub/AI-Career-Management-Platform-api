@@ -34,6 +34,27 @@ def test_skills_found_in_the_resume_are_accepted() -> None:
     assert output.skills[1].evidence_excerpt is None
 
 
+def test_markdown_escapes_and_emphasis_in_the_resume_do_not_hide_a_skill() -> None:
+    resume = normalise(r"__Concepts: __Multi\-tenant Architecture, Node\.js \(legacy\)")
+
+    output = ResumeSkillsOutput.model_validate_json(
+        json.dumps(
+            {
+                "skills": [
+                    {
+                        **_NULLS,
+                        "name": "Multi-tenant Architecture",
+                        "evidence_excerpt": "Node.js (legacy)",
+                    }
+                ]
+            }
+        ),
+        context={"resume_text": resume},
+    )
+
+    assert output.skills[0].name == "Multi-tenant Architecture"
+
+
 @pytest.mark.parametrize(
     ("skill", "error"),
     [
