@@ -24,9 +24,14 @@ RESUME_SKILLS_PROMPT = ("resume_skills", "v1")
 MAX_SKILLS = 80
 
 
+# Markdown escapes and emphasis from a Word/PDF conversion (Multi\-tenant, __Python__).
+# The model reads them as formatting and quotes the plain text, so both sides drop them.
+_MARKDOWN_MARKS = str.maketrans("", "", "\\*_")
+
+
 def normalise(text: str) -> str:
-    """Whitespace- and case-insensitive form used to compare claims with the resume."""
-    return " ".join(text.split()).casefold()
+    """Whitespace-, case- and markdown-insensitive form used to compare claims with the resume."""
+    return " ".join(text.translate(_MARKDOWN_MARKS).split()).casefold()
 
 
 class ProposedSkill(ExtractedSkill):
