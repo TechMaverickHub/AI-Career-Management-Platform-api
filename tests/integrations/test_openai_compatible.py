@@ -86,6 +86,17 @@ def test_http_errors_become_provider_error_kinds(status: int, kind: str) -> None
     assert SECRET_BODY not in caught.value.message  # the body could echo the prompt
 
 
+def test_a_generation_that_broke_the_schema_is_malformed_not_rejected() -> None:
+    body = {"error": {"code": "json_validate_failed", "message": SECRET_BODY}}
+    provider = _provider(lambda _: httpx.Response(400, json=body))
+
+    with pytest.raises(ProviderError) as caught:
+        provider.generate(REQUEST)
+
+    assert caught.value.kind == "malformed"
+    assert SECRET_BODY not in caught.value.message
+
+
 @pytest.mark.parametrize("error", [httpx.ReadTimeout("slow"), httpx.ConnectError("refused")])
 def test_network_failures_are_unavailable(error: Exception) -> None:
     def handler(request: httpx.Request) -> httpx.Response:

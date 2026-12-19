@@ -97,13 +97,18 @@ class OpenAICompatibleProvider:
             raise ProviderError("unavailable", f"{self.name} timed out.") from exc
         except httpx.HTTPError as exc:  # connection refused, DNS, protocol errors
             raise ProviderError("unavailable", f"{self.name} could not be reached.") from exc
-        _raise_for_status(self.name, response.status_code)
+        _raise_for_status(self.name, response)
         return response
 
 
-def _raise_for_status(name: str, status: int) -> None:
+def _raise_for_status(name: str, response: httpx.Response) -> None:
+    status = response.status_code
     if status < 400:
         return
+    # Groq answers 400 when the model's own output broke the schema: a flaky generation, not
+    # a bad request, so it is retried like any other invalid reply.
+    if status == 400 and "json_validate_failed" in response.text:
+        raise ProviderError("malformed", f"{name} could not produce valid JSON.")
     if status == 429:
         raise ProviderError("quota", f"{name} rate limit or quota reached.")
     if status in (401, 403):
