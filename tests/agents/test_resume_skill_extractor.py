@@ -10,10 +10,13 @@ RESUME = normalise("Built ETL pipelines in Python at Acme (2021-2024).\nDeployed
 CONTEXT = {"resume_text": RESUME}
 
 
+# The schema is strict (every property required); tests only spell out what they exercise.
+_NULLS = {"category": None, "proficiency": None, "evidence_excerpt": None}
+
+
 def _validate(*skills: dict[str, Any]) -> ResumeSkillsOutput:
-    return ResumeSkillsOutput.model_validate_json(
-        json.dumps({"skills": list(skills)}), context=CONTEXT
-    )
+    filled = [{**_NULLS, **skill} for skill in skills]
+    return ResumeSkillsOutput.model_validate_json(json.dumps({"skills": filled}), context=CONTEXT)
 
 
 def test_skills_found_in_the_resume_are_accepted() -> None:

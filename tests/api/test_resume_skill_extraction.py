@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.agents.resume_skill_extractor import ResumeSkillsOutput
 from app.integrations.llm.errors import ProviderError
 from app.models.audit import AuditEvent
 from app.services import llm_service
@@ -28,7 +29,7 @@ REPLY = json.dumps(
                 "proficiency": "advanced",
                 "evidence_excerpt": EXCERPT,
             },
-            {"name": "Kubernetes", "category": None, "proficiency": None},
+            {"name": "Kubernetes", "category": None, "proficiency": None, "evidence_excerpt": None},
         ]
     }
 )
@@ -95,7 +96,13 @@ def test_contact_details_are_masked_before_the_provider(
 def test_an_invented_skill_is_retried_then_accepted(
     client: TestClient, auth_headers: dict[str, str], groq: FakeProvider
 ) -> None:
-    invented = json.dumps({"skills": [{"name": "Rust"}]})
+    invented = json.dumps(
+        {
+            "skills": [
+                {"name": "Rust", "category": None, "proficiency": None, "evidence_excerpt": None}
+            ]
+        }
+    )
     groq.script = [invented, REPLY]
 
     response = _extract(client, auth_headers)
@@ -127,6 +134,14 @@ def test_embedded_images_do_not_use_the_analysis_budget(
     assert response.json()["data"]["truncated"] is False
     assert "base64" not in groq.requests[0].user
     assert "Kubernetes" in groq.requests[0].user
+
+
+def test_the_llm_schema_requires_every_property() -> None:
+    # Groq's strict structured output rejects a schema with optional properties (HTTP 400).
+    schema = ResumeSkillsOutput.model_json_schema()
+    skill = schema["$defs"]["ProposedSkill"]
+
+    assert set(skill["required"]) == set(skill["properties"])
 
 
 def test_a_provider_failure_is_a_503(
