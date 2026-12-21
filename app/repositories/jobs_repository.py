@@ -40,6 +40,11 @@ def add(session: Session, row: Job | JobSource) -> None:
     session.flush()
 
 
+def delete(session: Session, job: Job) -> None:
+    session.delete(job)
+    session.flush()
+
+
 def get_job(session: Session, job_id: str) -> Job | None:
     return session.scalar(select(Job).where(Job.id == job_id).options(selectinload(Job.sources)))
 

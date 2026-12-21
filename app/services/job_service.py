@@ -6,17 +6,26 @@ existing job, so import is safe to retry.
 """
 
 from collections.abc import Sequence
+from types import SimpleNamespace
+from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.core.exceptions import NotFoundError
+from app.core.exceptions import ConflictError, FieldValidationError, NotFoundError
 from app.integrations.jobs.base import CollectedJob
 from app.models.base import utc_now
 from app.models.job import JOB_STATUSES, MANUAL_SOURCE, Job, JobSource
+from app.repositories import applications_repository
 from app.repositories import jobs_repository as repository
 from app.repositories.jobs_repository import JobFilters
 from app.schemas.common import PageParams
-from app.schemas.jobs import MAX_DESCRIPTION, JobImportInput, JobSearchParams
+from app.schemas.jobs import (
+    MAX_DESCRIPTION,
+    JobImportInput,
+    JobSearchParams,
+    JobUpdate,
+    check_job_ranges,
+)
 from app.services import audit_service, company_service
 from app.utils.deduplication import fingerprint, normalise_url
 
@@ -38,6 +47,17 @@ _JOB_FIELDS = (
     "salary_type",
     "employment_type",
     "job_url",
+    "published_at",
+    "expires_at",
+)
+
+# Fields the range rules read (schemas.jobs.JobRanges).
+_RANGE_FIELDS = (
+    "experience_min",
+    "experience_max",
+    "salary_min",
+    "salary_max",
+    "salary_type",
     "published_at",
     "expires_at",
 )
@@ -148,6 +168,81 @@ def get_job(session: Session, job_id: str) -> Job:
     if job is None:
         raise NotFoundError("Job")
     return job
+
+
+def update_job(session: Session, job_id: str, data: JobUpdate) -> Job:
+    """Apply the fields sent. Every check runs before the first change."""
+    job = get_job(session, job_id)
+    changes = data.model_dump(exclude_unset=True)
+    company_name = changes.pop("company_name", None)
+    _check_status_change(job, changes.get("status"))
+    _check_merged_ranges(job, changes)
+    company = company_service.find_or_create(session, company_name) if company_name else job.company
+    job_fingerprint = fingerprint(
+        company_service.company_key(company.name),
+        changes.get("title", job.title),
+        changes.get("description", job.description),
+    )
+    _check_not_duplicate(session, job, job_fingerprint)
+
+    for field, value in changes.items():
+        setattr(job, field, value)
+    job.company = company
+    job.fingerprint = job_fingerprint
+    fields = sorted(changes | ({"company_name": company_name} if company_name else {}))
+    # Field names only: the title and text are the user's.
+    audit_service.record_event(
+        session,
+        "job.updated",
+        "Job details updated.",
+        entity_type="job",
+        entity_id=job.id,
+        metadata={"fields": fields},
+    )
+    session.commit()
+    return job
+
+
+def _check_status_change(job: Job, new_status: str | None) -> None:
+    if job.status == "applied" and new_status not in (None, "applied"):
+        raise ConflictError(
+            "Status change not allowed.",
+            field="body.status",
+            detail="the job has an application; change or delete the application first",
+        )
+
+
+def _check_merged_ranges(job: Job, changes: dict[str, Any]) -> None:
+    # A PATCH of one end of a range must still respect the stored other end.
+    merged = {field: changes.get(field, getattr(job, field)) for field in _RANGE_FIELDS}
+    try:
+        check_job_ranges(SimpleNamespace(**merged))
+    except ValueError as error:
+        raise FieldValidationError("body", str(error)) from error
+
+
+def _check_not_duplicate(session: Session, job: Job, job_fingerprint: str) -> None:
+    other = repository.get_job_by_fingerprint(session, job_fingerprint)
+    if other is not None and other.id != job.id:
+        raise ConflictError("Another job already has this company, title and description.")
+
+
+def delete_job(session: Session, job_id: str) -> None:
+    """Remove the job with its sources and scores. An application keeps its job: delete or
+    detach that first, so tracked history is never lost by accident."""
+    job = get_job(session, job_id)
+    if applications_repository.get_by_job(session, job.id) is not None:
+        raise ConflictError("This job has an application; delete the application first.")
+    audit_service.record_event(
+        session,
+        "job.deleted",
+        "Job deleted.",
+        entity_type="job",
+        entity_id=job.id,
+        metadata={},
+    )
+    repository.delete(session, job)
+    session.commit()
 
 
 def mark_applied(job: Job) -> None:
