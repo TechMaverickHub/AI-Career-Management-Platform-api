@@ -12,6 +12,7 @@ JOBS = "/api/v1/jobs"
 IMPORT = f"{JOBS}/import"
 ACTIVITY = "/api/v1/dashboard/activity"
 OVERVIEW = "/api/v1/dashboard/overview"
+APPS = "/api/v1/applications"
 LISTING_URL = "https://jobs.example.com/view/42?team=ai"
 
 
@@ -324,3 +325,155 @@ def test_dashboard_overview_counts_jobs_by_status(
     }
     assert jobs["total"] == 2
     assert jobs["by_status"]["new"] == 2
+
+
+def _patch(client: TestClient, headers: dict[str, str], job_id: str, **body: Any) -> Any:
+    return client.patch(f"{JOBS}/{job_id}", headers=headers, json=body)
+
+
+def test_edit_and_delete_routes_require_a_token(client: TestClient) -> None:
+    assert client.patch(f"{JOBS}/some-id", json={"title": "x"}).status_code == 401
+    assert client.delete(f"{JOBS}/some-id").status_code == 401
+
+
+def test_patch_changes_only_the_fields_sent_and_clears_with_null(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    job_id = _import(client, auth_headers, location="Pune", employment_type="contract")["data"][
+        "id"
+    ]
+
+    response = _patch(client, auth_headers, job_id, title="Senior AI Engineer", location=None)
+
+    data = response.json()["data"]
+    assert response.status_code == 200
+    assert data["title"] == "Senior AI Engineer"
+    assert data["location"] is None
+    assert data["employment_type"] == "contract"  # not sent: unchanged
+    assert data["description"] == "Build RAG pipelines with Python and FastAPI."
+    assert client.get(f"{JOBS}/{job_id}", headers=auth_headers).json()["data"]["title"] == (
+        "Senior AI Engineer"
+    )
+
+
+def test_patch_company_name_moves_the_job_to_that_company(
+    client: TestClient, auth_headers: dict[str, str], db_session: Session
+) -> None:
+    job_id = _import(client, auth_headers)["data"]["id"]
+
+    data = _patch(client, auth_headers, job_id, company_name="Globex").json()["data"]
+
+    assert data["company"]["name"] == "Globex"
+    assert {c.name for c in db_session.scalars(select(Company))} == {"Acme Corp", "Globex"}
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"title": None},
+        {"company_name": None},
+        {"description": None},
+        {"status": None},
+        {"status": "applied"},
+        {"unknown": 1},
+        {"job_url": "javascript:alert(1)"},
+    ],
+)
+def test_patch_rejects_invalid_input(
+    client: TestClient, auth_headers: dict[str, str], body: dict[str, Any]
+) -> None:
+    job_id = _import(client, auth_headers)["data"]["id"]
+    assert _patch(client, auth_headers, job_id, **body).status_code == 422
+
+
+def test_patch_checks_ranges_against_the_stored_values(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    job_id = _import(
+        client, auth_headers, salary_min=2_000_000, salary_max=3_000_000, salary_type="annual"
+    )["data"]["id"]
+
+    reversed_range = _patch(client, auth_headers, job_id, salary_max=1_000_000)
+    no_type = _patch(client, auth_headers, job_id, salary_type=None)
+
+    assert reversed_range.status_code == 422
+    assert no_type.status_code == 422
+    stored = client.get(f"{JOBS}/{job_id}", headers=auth_headers).json()["data"]
+    assert (stored["salary_max"], stored["salary_type"]) == (3_000_000, "annual")
+
+
+def test_patch_into_another_jobs_identity_is_a_conflict(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    _import(client, auth_headers)
+    other_id = _import(client, auth_headers, title="ML Engineer")["data"]["id"]
+
+    response = _patch(client, auth_headers, other_id, title="AI Engineer")
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "CONFLICT"
+    assert "ML Engineer" in _titles(client, auth_headers)
+
+
+def test_patch_status_moves_freely_but_an_applied_job_is_fixed(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    job_id = _import(client, auth_headers)["data"]["id"]
+
+    archived = _patch(client, auth_headers, job_id, status="archived")
+    client.post(APPS, headers=auth_headers, json={"job_id": job_id, "status": "applied"})
+    blocked = _patch(client, auth_headers, job_id, status="active")
+    still_editable = _patch(client, auth_headers, job_id, title="Renamed")
+
+    assert archived.json()["data"]["status"] == "archived"
+    assert blocked.status_code == 409
+    assert still_editable.status_code == 200
+    assert still_editable.json()["data"]["status"] == "applied"
+
+
+def test_patch_unknown_job_is_404(client: TestClient, auth_headers: dict[str, str]) -> None:
+    assert _patch(client, auth_headers, "missing", title="x").status_code == 404
+
+
+def test_delete_removes_the_job_with_its_sources_and_scores(
+    client: TestClient, auth_headers: dict[str, str], db_session: Session
+) -> None:
+    job_id = _import(client, auth_headers)["data"]["id"]
+    client.post(f"{JOBS}/{job_id}/evaluate", headers=auth_headers)
+
+    response = client.delete(f"{JOBS}/{job_id}", headers=auth_headers)
+
+    assert response.status_code == 200
+    assert response.json()["data"] is None
+    assert client.get(f"{JOBS}/{job_id}", headers=auth_headers).status_code == 404
+    assert db_session.scalars(select(Job)).all() == []
+    assert client.delete(f"{JOBS}/{job_id}", headers=auth_headers).status_code == 404
+
+
+def test_delete_is_refused_while_the_job_has_an_application(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    job_id = _import(client, auth_headers)["data"]["id"]
+    application = client.post(APPS, headers=auth_headers, json={"job_id": job_id}).json()["data"]
+
+    refused = client.delete(f"{JOBS}/{job_id}", headers=auth_headers)
+    client.delete(f"{APPS}/{application['id']}", headers=auth_headers)
+    allowed = client.delete(f"{JOBS}/{job_id}", headers=auth_headers)
+
+    assert refused.status_code == 409
+    assert allowed.status_code == 200
+
+
+def test_edit_and_delete_are_audited_without_the_job_text(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    job_id = _import(client, auth_headers)["data"]["id"]
+    _patch(client, auth_headers, job_id, title="Secret Title", company_name="Globex")
+    client.delete(f"{JOBS}/{job_id}", headers=auth_headers)
+
+    events = client.get(ACTIVITY, headers=auth_headers).json()["data"]
+    by_type = {e["event_type"]: e for e in events if e["entity_id"] == job_id}
+
+    assert by_type["job.updated"]["metadata"] == {"fields": ["company_name", "title"]}
+    assert by_type["job.deleted"]["summary"] == "Job deleted."
+    assert "Secret Title" not in str(events)

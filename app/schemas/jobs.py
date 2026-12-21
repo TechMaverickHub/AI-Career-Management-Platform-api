@@ -1,7 +1,7 @@
 """Job and company contracts."""
 
 from datetime import UTC, datetime
-from typing import Annotated, Literal, Self
+from typing import Annotated, Literal, Protocol, Self
 from urllib.parse import urlsplit
 
 from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field, model_validator
@@ -55,13 +55,60 @@ class JobImportInput(BaseModel):
 
     @model_validator(mode="after")
     def _check_ranges(self) -> Self:
-        _check_order(self.experience_min, self.experience_max, "experience_min", "experience_max")
-        _check_order(self.salary_min, self.salary_max, "salary_min", "salary_max")
-        _check_order(self.published_at, self.expires_at, "published_at", "expires_at")
-        has_salary = self.salary_min is not None or self.salary_max is not None
-        if has_salary and self.salary_type is None:
-            raise ValueError("salary_type is required when a salary is given")
+        check_job_ranges(self)
         return self
+
+
+class JobUpdate(BaseModel):
+    """Partial update: only the fields sent change; null clears an optional field."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    title: Annotated[str, Field(min_length=1, max_length=200)] | None = None
+    company_name: Annotated[str, Field(min_length=1, max_length=200)] | None = None
+    description: Annotated[str, Field(min_length=1, max_length=MAX_DESCRIPTION)] | None = None
+    location: Annotated[str, Field(min_length=1, max_length=200)] | None = None
+    experience_min: ExperienceYears | None = None
+    experience_max: ExperienceYears | None = None
+    salary_min: Salary | None = None
+    salary_max: Salary | None = None
+    salary_type: SalaryType | None = None
+    employment_type: EmploymentType | None = None
+    job_url: Annotated[str, Field(max_length=2000), AfterValidator(_http_url)] | None = None
+    published_at: UtcDatetime | None = None
+    expires_at: UtcDatetime | None = None
+    # "applied" follows the application and is never set here.
+    status: Literal["new", "active", "archived", "expired", "manual_review"] | None = None
+
+    @model_validator(mode="after")
+    def _required_fields_not_null(self) -> Self:
+        # Absent means "leave as is"; an explicit null on a required field is a mistake.
+        for field in ("title", "company_name", "description", "status"):
+            if field in self.model_fields_set and getattr(self, field) is None:
+                raise ValueError(f"{field} cannot be null")
+        return self
+
+
+class JobRanges(Protocol):
+    """The fields the range rules read: the import body, or the merged state of an update."""
+
+    experience_min: float | None
+    experience_max: float | None
+    salary_min: int | None
+    salary_max: int | None
+    salary_type: str | None
+    published_at: datetime | None
+    expires_at: datetime | None
+
+
+def check_job_ranges(job: JobRanges) -> None:
+    """Raise ValueError if a min/max pair or the dates are reversed, or a salary has no type."""
+    _check_order(job.experience_min, job.experience_max, "experience_min", "experience_max")
+    _check_order(job.salary_min, job.salary_max, "salary_min", "salary_max")
+    _check_order(job.published_at, job.expires_at, "published_at", "expires_at")
+    has_salary = job.salary_min is not None or job.salary_max is not None
+    if has_salary and job.salary_type is None:
+        raise ValueError("salary_type is required when a salary is given")
 
 
 def _check_order[T: (float, int, datetime)](

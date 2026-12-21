@@ -14,7 +14,7 @@ from app.schemas.common import (
     success_response,
 )
 from app.schemas.job_matching import ExplanationResponse, MatchScoreResponse
-from app.schemas.jobs import JobDetail, JobImportInput, JobSearchParams, JobSummary
+from app.schemas.jobs import JobDetail, JobImportInput, JobSearchParams, JobSummary, JobUpdate
 from app.services import job_matching_service, job_service
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
@@ -81,6 +81,35 @@ def recommend_jobs(_: CurrentUser, db: DbSession, params: Pagination) -> Envelop
 )
 def get_job(job_id: str, _: CurrentUser, db: DbSession) -> Envelope[JobDetail]:
     return success_response(JobDetail.model_validate(job_service.get_job(db, job_id)))
+
+
+@router.patch(
+    "/{job_id}",
+    summary="Edit a job",
+    description=(
+        "Only the fields sent change; null clears an optional field. `company_name` moves the "
+        "job to that company. `status` cannot be `applied`, and an applied job's status is fixed "
+        "(409). Existing match scores are kept: evaluate again to score the new text. 409 if "
+        "another job has the same company, title and description."
+    ),
+    responses=error_responses(401, 404, 409, 422),
+)
+def update_job(job_id: str, body: JobUpdate, _: CurrentUser, db: DbSession) -> Envelope[JobDetail]:
+    job = job_service.update_job(db, job_id, body)
+    return success_response(JobDetail.model_validate(job), message="Job updated.")
+
+
+@router.delete(
+    "/{job_id}",
+    summary="Delete a job",
+    description=(
+        "Hard delete with its sources and match scores. 409 while the job has an application."
+    ),
+    responses=error_responses(401, 404, 409),
+)
+def delete_job(job_id: str, _: CurrentUser, db: DbSession) -> Envelope[None]:
+    job_service.delete_job(db, job_id)
+    return success_response(None, message="Job deleted.")
 
 
 @router.post(
