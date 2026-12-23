@@ -23,6 +23,7 @@ from app.models.profile_optimizer import (
     ProfileUpdateQueueItem,
     ProfileUpdateVerification,
 )
+from app.models.question import Question
 from app.models.recruiter import Recruiter, RecruiterInteraction
 from app.models.skill import Skill, SkillEvidence
 from app.models.sync import SyncEvent, SyncState
@@ -55,6 +56,7 @@ __all__ = [
     "ProfileSnapshot",
     "ProfileUpdateQueueItem",
     "ProfileUpdateVerification",
+    "Question",
     "Recruiter",
     "RecruiterInteraction",
     "RevokedToken",
