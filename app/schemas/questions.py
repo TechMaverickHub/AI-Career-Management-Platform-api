@@ -20,6 +20,7 @@ class QuestionCreate(BaseModel):
     answer: AnswerText | None = None
     skill_id: str | None = None
     interview_id: str | None = None
+    project_id: str | None = None
 
 
 class QuestionUpdate(BaseModel):
@@ -31,6 +32,7 @@ class QuestionUpdate(BaseModel):
     answer: AnswerText | None = None
     skill_id: str | None = None
     interview_id: str | None = None
+    project_id: str | None = None
 
     @model_validator(mode="after")
     def _question_not_null(self) -> Self:
@@ -54,6 +56,7 @@ class QuestionSearchParams(PageParams):
     due: bool | None = None  # true: due today or overdue; false: scheduled later
     skill_id: Annotated[str, Field(max_length=36)] | None = None
     interview_id: Annotated[str, Field(max_length=36)] | None = None
+    project_id: Annotated[str, Field(max_length=36)] | None = None
     q: Annotated[str, Field(max_length=200)] | None = None
     sort: QuestionSort = "due_on"
 
@@ -66,6 +69,7 @@ class QuestionResponse(BaseModel):
     answer: str | None
     skill: SkillReference | None
     interview_id: str | None
+    project_id: str | None
     box: int
     due_on: date
     review_count: int

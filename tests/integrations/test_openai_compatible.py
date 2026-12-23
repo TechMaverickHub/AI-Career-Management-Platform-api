@@ -5,9 +5,11 @@ import httpx
 import pytest
 from pydantic import SecretStr
 
+from app.core.config import Settings
 from app.integrations.llm.base import LLMRequest
 from app.integrations.llm.errors import ProviderError
 from app.integrations.llm.openai_compatible import OpenAICompatibleProvider
+from app.integrations.llm.registry import PROVIDER_FACTORIES
 
 REQUEST = LLMRequest(
     model="openai/gpt-oss-20b",
@@ -178,3 +180,44 @@ def test_health_check_never_raises(response: httpx.Response, status: str) -> Non
 
 def test_health_check_without_a_key_is_not_configured() -> None:
     assert _provider(lambda _: _reply("{}"), key=None).health_check("m").status == "not_configured"
+
+
+def _openrouter(handler: Callable[[httpx.Request], httpx.Response]) -> OpenAICompatibleProvider:
+    settings = Settings(_env_file=None, jwt_secret_key="k" * 48, openrouter_api_key="or-key")
+    provider = PROVIDER_FACTORIES["openrouter"](settings)
+    provider._client = httpx.Client(
+        base_url="https://openrouter.test/api/v1/", transport=httpx.MockTransport(handler)
+    )
+    return provider
+
+
+def test_openrouter_denies_data_collection() -> None:
+    sent: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json={"choices": [{"message": {"content": "{}"}}]})
+
+    _openrouter(handler).generate(LLMRequest("a/b:free", "s", "u", "Out", {}))
+
+    assert sent[0]["provider"] == {"data_collection": "deny"}
+
+
+def test_openrouter_never_calls_a_paid_model() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise AssertionError("nothing may be sent")
+
+    with pytest.raises(ProviderError):
+        _openrouter(handler).generate(LLMRequest("openai/gpt-5", "s", "u", "Out", {}))
+
+
+def test_openrouter_lists_only_free_json_models() -> None:
+    models = [
+        {"id": "a/b:free", "supported_parameters": ["structured_outputs"]},
+        {"id": "c/d:free", "supported_parameters": ["tools"]},
+        {"id": "e/paid", "supported_parameters": ["structured_outputs"]},
+    ]
+
+    listed = _openrouter(lambda _: httpx.Response(200, json={"data": models})).list_models()
+
+    assert listed == ["a/b:free"]

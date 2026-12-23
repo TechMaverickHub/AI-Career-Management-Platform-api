@@ -16,6 +16,7 @@ from app.api.v1 import (
     naukri_updates,
     notifications,
     profile_optimizer,
+    projects,
     questions,
     recruiters,
     scheduled_jobs,
@@ -42,6 +43,7 @@ api_router.include_router(recruiters.router)
 api_router.include_router(skills.router)
 api_router.include_router(learning.router)
 api_router.include_router(interviews.router)
+api_router.include_router(projects.router)
 api_router.include_router(questions.router)
 api_router.include_router(notifications.router)
 api_router.include_router(naukri_updates.router)  # before profile_optimizer's {id} routes

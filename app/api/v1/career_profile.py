@@ -10,7 +10,11 @@ from app.schemas.career_profile import (
     ProfileSnapshotResponse,
 )
 from app.schemas.common import Envelope, Pagination, error_responses, page_meta, success_response
-from app.schemas.resume import ResumeExtractionInput, ResumeExtractionResponse
+from app.schemas.resume import (
+    ResumeExtractionInput,
+    ResumeExtractionResponse,
+    ResumeProjectsResponse,
+)
 from app.services import career_profile_service as service
 from app.services import resume_import_service
 from app.services.career_profile_service import SnapshotSource
@@ -92,3 +96,21 @@ def extract_resume_skills(
     extraction = resume_import_service.extract_skills(db, providers, body.markdown)
     data = ResumeExtractionResponse(skills=extraction.skills, truncated=extraction.truncated)
     return success_response(data, message="Skills proposed.")
+
+
+@router.post(
+    "/resume/extract-projects",
+    summary="Propose projects from resume text (nothing is saved)",
+    description=(
+        "Same input and rules as `extract-skills`: every name, role, period, technology and "
+        "description line must occur in the resume. Save approved proposals with "
+        "`POST /projects`. 503 `PROVIDER_UNAVAILABLE` or `PROVIDER_QUOTA_EXCEEDED`."
+    ),
+    responses=error_responses(401, 422, 503),
+)
+def extract_resume_projects(
+    body: ResumeExtractionInput, _: CurrentUser, db: DbSession, providers: LLMProviders
+) -> Envelope[ResumeProjectsResponse]:
+    extraction = resume_import_service.extract_projects(db, providers, body.markdown)
+    data = ResumeProjectsResponse(projects=extraction.projects, truncated=extraction.truncated)
+    return success_response(data, message="Projects proposed.")

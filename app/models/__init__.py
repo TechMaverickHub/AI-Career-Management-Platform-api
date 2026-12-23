@@ -23,6 +23,7 @@ from app.models.profile_optimizer import (
     ProfileUpdateQueueItem,
     ProfileUpdateVerification,
 )
+from app.models.project import Project
 from app.models.question import Question
 from app.models.recruiter import Recruiter, RecruiterInteraction
 from app.models.skill import Skill, SkillEvidence
@@ -56,6 +57,7 @@ __all__ = [
     "ProfileSnapshot",
     "ProfileUpdateQueueItem",
     "ProfileUpdateVerification",
+    "Project",
     "Question",
     "Recruiter",
     "RecruiterInteraction",

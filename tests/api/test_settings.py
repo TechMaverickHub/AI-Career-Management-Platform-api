@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.integrations.llm.base import ProviderHealth
+from app.integrations.llm.errors import ProviderError
 from app.models.audit import AuditEvent
 from tests.fakes import FakeProvider
 
@@ -23,6 +24,9 @@ def fake_providers(app: FastAPI) -> dict[str, FakeProvider]:
             "groq", configured=False, health=ProviderHealth("not_configured", None, None)
         ),
         "ollama": FakeProvider("ollama", health=ProviderHealth("ok", False, 7)),
+        "openrouter": FakeProvider(
+            "openrouter", configured=False, health=ProviderHealth("not_configured", None, None)
+        ),
     }
     app.state.llm_providers = fakes  # no test reaches a real provider
     return fakes
@@ -47,7 +51,11 @@ def test_defaults_and_no_secrets(client: TestClient, auth_headers: dict[str, str
     assert data["llm"] == {
         "primary_provider": "groq",
         "fallback_enabled": True,
-        "models": {"groq": "openai/gpt-oss-20b", "ollama": "llama3.1:8b"},
+        "models": {
+            "groq": "openai/gpt-oss-20b",
+            "ollama": "llama3.1:8b",
+            "openrouter": "z-ai/glm-5.3:free",
+        },
     }
     assert data["environment"]["groq_api_key_set"] is False
     assert "jwt_secret_key" not in str(data) and "database_url" not in str(data)
@@ -76,7 +84,7 @@ def test_patch_is_partial_and_audited(
     assert first.status_code == 200, first.text
     llm = second.json()["data"]["llm"]
     assert llm["primary_provider"] == "ollama"
-    assert llm["models"] == {"groq": "openai/gpt-oss-20b", "ollama": "qwen2.5:7b"}
+    assert (llm["models"]["groq"], llm["models"]["ollama"]) == ("openai/gpt-oss-20b", "qwen2.5:7b")
     assert same.json()["data"]["llm"]["fallback_enabled"] is True
     events = db_session.scalars(
         select(AuditEvent).where(AuditEvent.event_type == "settings.updated")
@@ -92,6 +100,7 @@ def test_patch_is_partial_and_audited(
         {"models": {"gemini": "flash"}},
         {"models": {"groq": "  "}},
         {"groq_api_key": "x"},
+        {"models": {"openrouter": "openai/gpt-5"}},  # paid: only ":free" ids
         {"fallback_enabled": "sometimes"},
     ],
 )
@@ -106,7 +115,8 @@ def test_provider_status_shows_roles_and_health(
 ) -> None:
     data = client.get(PROVIDERS, headers=auth_headers).json()["data"]
 
-    groq, ollama = data
+    groq, ollama, openrouter = data
+    assert openrouter["role"] == "fallback"
     assert (groq["name"], groq["role"], groq["configured"], groq["status"]) == (
         "groq",
         "primary",
@@ -131,7 +141,7 @@ def test_a_disabled_fallback_is_shown(
         p["name"]: p["role"] for p in client.get(PROVIDERS, headers=auth_headers).json()["data"]
     }
 
-    assert roles == {"groq": "disabled", "ollama": "primary"}
+    assert roles == {"groq": "disabled", "ollama": "primary", "openrouter": "disabled"}
 
 
 def test_dashboard_health_lists_provider_configuration(
@@ -139,4 +149,30 @@ def test_dashboard_health_lists_provider_configuration(
 ) -> None:
     data = client.get(HEALTH, headers=auth_headers).json()["data"]
 
-    assert data["providers"] == {"groq": "not_configured", "ollama": "configured"}
+    assert data["providers"] == {
+        "groq": "not_configured",
+        "ollama": "configured",
+        "openrouter": "not_configured",
+    }
+
+
+def test_openrouter_can_be_primary(client: TestClient, auth_headers: dict[str, str]) -> None:
+    body = {"primary_provider": "openrouter", "models": {"openrouter": "a/b:free"}}
+
+    llm = _patch(client, auth_headers, body).json()["data"]["llm"]
+
+    assert (llm["primary_provider"], llm["models"]["openrouter"]) == ("openrouter", "a/b:free")
+
+
+def test_models_are_listed_per_provider(
+    client: TestClient, auth_headers: dict[str, str], fake_providers: dict[str, FakeProvider]
+) -> None:
+    fake_providers["ollama"].models = ["qwen2.5:7b", "llama3.1:8b"]
+    fake_providers["groq"].models = ProviderError("not_configured", "no key")
+
+    listed = client.get(f"{PROVIDERS}/ollama/models", headers=auth_headers)
+
+    assert listed.json()["data"] == {"provider": "ollama", "models": ["llama3.1:8b", "qwen2.5:7b"]}
+    assert client.get(f"{PROVIDERS}/groq/models", headers=auth_headers).status_code == 503
+    assert client.get(f"{PROVIDERS}/openai/models", headers=auth_headers).status_code == 422
+    assert client.get(f"{PROVIDERS}/ollama/models").status_code == 401

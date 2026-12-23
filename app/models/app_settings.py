@@ -8,7 +8,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.models.base import Base, TimestampMixin, UUIDPk, enum_check
 
 # Matches app.integrations.llm.registry.PROVIDER_NAMES; the CHECK keeps the database honest.
-ProviderName = Literal["groq", "ollama"]
+ProviderName = Literal["groq", "ollama", "openrouter"]
 PROVIDER_NAMES: tuple[str, ...] = get_args(ProviderName)
 
 

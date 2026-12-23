@@ -18,8 +18,16 @@ class FakeProvider:
     configured: bool = True
     health: ProviderHealth = field(default_factory=lambda: ProviderHealth("ok", True, 12))
     requests: list[LLMRequest] = field(default_factory=list)
+    models: list[str] | ProviderError = field(default_factory=list)
+
+    def list_models(self) -> list[str]:
+        if isinstance(self.models, ProviderError):
+            raise self.models
+        return self.models
 
     def generate(self, request: LLMRequest) -> LLMResponse:
+        if not self.configured:  # like the real adapter without a key
+            raise ProviderError("not_configured", "no key")
         self.requests.append(request)
         reply = self.script.pop(0)
         if isinstance(reply, ProviderError):

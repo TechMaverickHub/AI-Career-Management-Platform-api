@@ -53,7 +53,11 @@ def prompt(tmp_path: Path) -> Prompt:
 
 @pytest.fixture
 def providers() -> Iterator[dict[str, FakeProvider]]:
-    yield {"groq": FakeProvider("groq"), "ollama": FakeProvider("ollama")}
+    yield {
+        "groq": FakeProvider("groq"),
+        "ollama": FakeProvider("ollama"),
+        "openrouter": FakeProvider("openrouter", configured=False),
+    }
 
 
 def _run(
@@ -197,7 +201,7 @@ def test_every_provider_failing_is_unavailable(
     with pytest.raises(ProviderUnavailableError):
         _run(db_session, providers, prompt)
 
-    assert len(_outcomes(db_session)) == 4
+    assert len(_outcomes(db_session)) == 5  # the last: openrouter has no key
 
 
 def test_the_audit_holds_metadata_only(

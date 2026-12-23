@@ -30,6 +30,8 @@ class Settings(BaseSettings):
     groq_api_key: SecretStr | None = None
     groq_base_url: str = "https://api.groq.com/openai/v1"
     ollama_base_url: str = "http://127.0.0.1:11434/v1"
+    openrouter_api_key: SecretStr | None = None
+    openrouter_base_url: str = "https://openrouter.ai/api/v1"
     llm_timeout_seconds: float = 60.0
 
     # Telegram (task 017): all three, or Telegram is not configured. Commands are accepted

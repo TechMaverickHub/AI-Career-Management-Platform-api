@@ -8,12 +8,15 @@ from fastapi import APIRouter
 from app.core.config import Settings
 from app.core.database import DbSession
 from app.core.dependencies import AppSettings, CurrentUser, LLMProviders
+from app.integrations.llm.registry import DEFAULT_MODELS
 from app.models.app_settings import AppSettings as AppSettingsRow
+from app.models.app_settings import ProviderName
 from app.models.base import utc_now
 from app.schemas.common import Envelope, error_responses, success_response
 from app.schemas.settings import (
     EnvironmentSettings,
     LLMSettings,
+    ProviderModelsResponse,
     ProviderStatusResponse,
     SettingsResponse,
     SettingsUpdate,
@@ -24,19 +27,20 @@ router = APIRouter(prefix="/settings", tags=["settings"])
 
 
 def _response(row: AppSettingsRow, config: Settings) -> SettingsResponse:
-    key = config.groq_api_key
+    groq_key, openrouter_key = config.groq_api_key, config.openrouter_api_key
     return SettingsResponse(
         llm=LLMSettings(
             primary_provider=row.llm_primary_provider,
             fallback_enabled=row.llm_fallback_enabled,
-            models=row.llm_models,
+            models={**DEFAULT_MODELS, **row.llm_models},
         ),
         environment=EnvironmentSettings(
             log_level=config.log_level,
             jwt_expires_minutes=config.jwt_expires_minutes,
             cors_allowed_origins=config.cors_allowed_origins,
             llm_timeout_seconds=config.llm_timeout_seconds,
-            groq_api_key_set=bool(key and key.get_secret_value()),
+            groq_api_key_set=bool(groq_key and groq_key.get_secret_value()),
+            openrouter_api_key_set=bool(openrouter_key and openrouter_key.get_secret_value()),
         ),
         updated_at=row.updated_at,
     )
@@ -56,8 +60,9 @@ def get_settings(_: CurrentUser, db: DbSession, config: AppSettings) -> Envelope
     "",
     summary="Update the LLM provider choices",
     description=(
-        "Partial: `primary_provider` (`groq|ollama`), `fallback_enabled`, `models.{groq,ollama}`. "
-        "Both providers are free tier; there is never a paid fallback. Keys stay in `.env`."
+        "Partial: `primary_provider` (`groq|ollama|openrouter`), `fallback_enabled`, "
+        "`models.{groq,ollama,openrouter}` (OpenRouter ids must end `:free`). Free only; there "
+        "is never a paid fallback. Keys stay in `.env`."
     ),
     responses=error_responses(401, 422),
 )
@@ -96,3 +101,19 @@ def get_provider_status(
         for status in settings_service.provider_statuses(db, providers)
     ]
     return success_response(statuses)
+
+
+@router.get(
+    "/providers/{name}/models",
+    summary="Models a provider offers (live)",
+    description=(
+        "For OpenRouter only free, JSON-capable ids. A listed model can still be refused when "
+        "no host serves it without collecting data. 503 if the list cannot be read."
+    ),
+    responses=error_responses(401, 422, 503),
+)
+def list_provider_models(
+    name: ProviderName, _: CurrentUser, providers: LLMProviders
+) -> Envelope[ProviderModelsResponse]:
+    models = settings_service.provider_models(providers, name)
+    return success_response(ProviderModelsResponse(provider=name, models=models))

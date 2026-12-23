@@ -1,10 +1,11 @@
-"""Resume skill extraction contracts. The proposals are never stored by the API."""
+"""Resume extraction contracts. The proposals are never stored by the API."""
 
 from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.models.skill import Proficiency
+from app.schemas.projects import ProjectCreate
 from app.schemas.skills import Category, SkillName
 
 MAX_RESUME_CHARS = 100_000
@@ -34,4 +35,11 @@ class ExtractedSkill(BaseModel):
 
 class ResumeExtractionResponse(BaseModel):
     skills: list[ExtractedSkill]
+    truncated: bool
+
+
+class ResumeProjectsResponse(BaseModel):
+    """Each project fits `POST /projects` unchanged."""
+
+    projects: list[ProjectCreate]
     truncated: bool
