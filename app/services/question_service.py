@@ -17,16 +17,18 @@ from app.models.skill import Skill
 from app.repositories import questions_repository as repository
 from app.repositories.questions_repository import QuestionFilters
 from app.schemas.questions import QuestionCreate, QuestionSearchParams, QuestionUpdate
-from app.services import audit_service, interview_service, skill_service
+from app.services import audit_service, interview_service, project_service, skill_service
 
 
 def create_question(session: Session, data: QuestionCreate) -> Question:
     _check_interview(session, data.interview_id)
+    _check_project(session, data.project_id)
     question = Question(
         question=data.question,
         answer=data.answer,
         skill=_skill(session, data.skill_id),
         interview_id=data.interview_id,
+        project_id=data.project_id,
     )
     repository.add(session, question)
     _record(session, question.id, "added", "Question added.", {})
@@ -38,6 +40,7 @@ def update_question(session: Session, question_id: str, data: QuestionUpdate) ->
     question = get_question(session, question_id)
     changes = data.model_dump(exclude_unset=True)
     _check_interview(session, changes.get("interview_id"))
+    _check_project(session, changes.get("project_id"))
     if "skill_id" in changes:
         question.skill = _skill(session, changes.pop("skill_id"))
     for field, value in changes.items():
@@ -89,6 +92,7 @@ def search_questions(
         due=params.due,
         skill_id=params.skill_id,
         interview_id=params.interview_id,
+        project_id=params.project_id,
         q=params.q,
     )
     found = repository.search(session, filters, params.sort, params.offset, params.page_size)
@@ -102,6 +106,11 @@ def _skill(session: Session, skill_id: str | None) -> Skill | None:
 def _check_interview(session: Session, interview_id: str | None) -> None:
     if interview_id:
         interview_service.get_interview(session, interview_id)
+
+
+def _check_project(session: Session, project_id: str | None) -> None:
+    if project_id:
+        project_service.get_project(session, project_id)
 
 
 def _record(

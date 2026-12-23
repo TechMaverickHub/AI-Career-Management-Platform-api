@@ -22,6 +22,7 @@ class QuestionFilters:
     due: bool | None = None
     skill_id: str | None = None
     interview_id: str | None = None
+    project_id: str | None = None
     q: str | None = None
 
 
@@ -32,6 +33,12 @@ def add(session: Session, question: Question) -> None:
 
 def get(session: Session, question_id: str) -> Question | None:
     return session.get(Question, question_id)
+
+
+def texts_for_project(session: Session, project_id: str) -> Sequence[str]:
+    """Newest first."""
+    query = select(Question.question).where(Question.project_id == project_id)
+    return session.scalars(query.order_by(Question.created_at.desc())).all()
 
 
 def delete(session: Session, question: Question) -> None:
@@ -48,6 +55,8 @@ def _filtered(filters: QuestionFilters) -> Select[tuple[Question]]:
         query = query.where(Question.skill_id == filters.skill_id)
     if filters.interview_id:
         query = query.where(Question.interview_id == filters.interview_id)
+    if filters.project_id:
+        query = query.where(Question.project_id == filters.project_id)
     if filters.q:
         query = query.where(
             Question.question.icontains(filters.q, autoescape=True)

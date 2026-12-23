@@ -28,12 +28,15 @@ class Question(TimestampMixin, Base):
     id: Mapped[UUIDPk]
     question: Mapped[str] = mapped_column(String(1000))
     answer: Mapped[str | None] = mapped_column(Text)
-    # SET NULL on both: the question outlives the skill or interview it came from.
+    # SET NULL: the question outlives the skill, interview or project it came from.
     skill_id: Mapped[str | None] = mapped_column(
         ForeignKey("skills.id", ondelete="SET NULL"), index=True
     )
     interview_id: Mapped[str | None] = mapped_column(
         ForeignKey("interviews.id", ondelete="SET NULL"), index=True
+    )
+    project_id: Mapped[str | None] = mapped_column(
+        ForeignKey("projects.id", ondelete="SET NULL"), index=True
     )
     box: Mapped[int] = mapped_column(default=0, server_default="0")
     # A date, not a time: a card reviewed late one evening is still due the next morning.
