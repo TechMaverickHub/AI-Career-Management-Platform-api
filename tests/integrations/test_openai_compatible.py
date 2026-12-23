@@ -221,3 +221,22 @@ def test_openrouter_lists_only_free_json_models() -> None:
     listed = _openrouter(lambda _: httpx.Response(200, json={"data": models})).list_models()
 
     assert listed == ["a/b:free"]
+
+
+def test_an_overloaded_free_host_is_unavailable_not_a_used_up_quota() -> None:
+    # OpenRouter answers 429 when the host behind a free model is busy for everyone.
+    body = {"error": {"code": 429, "metadata": {"limit_source": "upstream_provider_shared_pool"}}}
+    provider = _provider(lambda _: httpx.Response(429, json=body))
+
+    with pytest.raises(ProviderError) as caught:
+        provider.generate(REQUEST)
+
+    assert caught.value.kind == "unavailable"
+
+
+def test_non_breaking_hyphens_in_a_reply_become_plain_hyphens() -> None:
+    # gpt-oss writes them; saved as-is, "Multi-tenant" would be a second, different skill.
+    reply = {"choices": [{"message": {"content": '{"name": "Multi\u2011tenant"}'}}]}
+    provider = _provider(lambda _: httpx.Response(200, json=reply))
+
+    assert provider.generate(REQUEST).content == '{"name": "Multi-tenant"}'

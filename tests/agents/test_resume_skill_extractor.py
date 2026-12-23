@@ -73,3 +73,15 @@ def test_unsupported_or_malformed_skills_are_rejected(skill: dict[str, Any], err
 def test_too_many_skills_are_rejected() -> None:
     with pytest.raises(ValidationError, match="at most 80"):
         _validate(*[{"name": "Python"}] * 81)
+
+
+@pytest.mark.parametrize(
+    ("in_resume", "in_reply"),
+    [
+        ("Built role-based access", "Built role\u2011based access"),  # non-breaking hyphen
+        ("Jul 2023 \u2013 Present", "Jul 2023 - Present"),  # en dash
+        ("the company\u2019s \u201cdata\u201d", 'the company\'s "data"'),
+    ],
+)
+def test_typographic_dashes_and_quotes_do_not_hide_a_quote(in_resume: str, in_reply: str) -> None:
+    assert normalise(in_reply) == normalise(in_resume)

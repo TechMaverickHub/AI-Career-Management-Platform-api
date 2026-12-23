@@ -27,11 +27,18 @@ MAX_SKILLS = 80
 # Markdown escapes and emphasis from a Word/PDF conversion (Multi\-tenant, __Python__).
 # The model reads them as formatting and quotes the plain text, so both sides drop them.
 _MARKDOWN_MARKS = str.maketrans("", "", "\\*_")
+# Models retype dashes and curly quotes from a Word conversion as other characters.
+_TYPOGRAPHY = str.maketrans(
+    dict.fromkeys("\u2010\u2011\u2012\u2013\u2014\u2212", "-")
+    | dict.fromkeys("\u2018\u2019", "'")
+    | dict.fromkeys("\u201c\u201d", '"')
+)
 
 
 def normalise(text: str) -> str:
-    """Whitespace-, case- and markdown-insensitive form used to compare claims with the resume."""
-    return " ".join(text.translate(_MARKDOWN_MARKS).split()).casefold()
+    """Form used to compare claims with the resume: ignores space, case, markdown, typography."""
+    plain = text.translate(_MARKDOWN_MARKS).translate(_TYPOGRAPHY)
+    return " ".join(plain.split()).casefold()
 
 
 class ProposedSkill(ExtractedSkill):
