@@ -20,6 +20,9 @@ from app.integrations.llm.errors import ProviderError
 _REASONING_EFFORT = "low"
 _MAX_COMPLETION_TOKENS = 4096
 
+# U+2010/U+2011: gpt-oss writes these for the hyphen in compound words.
+_PLAIN_HYPHENS = str.maketrans("\u2010\u2011", "--")
+
 _HEALTH_BY_KIND: dict[str, HealthStatus] = {"unavailable": "unreachable", "auth": "unauthorized"}
 
 
@@ -80,7 +83,10 @@ class OpenAICompatibleProvider:
             raise ProviderError("malformed", "The reply had no message content.") from exc
         if not isinstance(content, str) or not content.strip():
             raise ProviderError("malformed", "The reply had no message content.")
-        return LLMResponse(content=content, model=str(data.get("model") or request.model))
+        return LLMResponse(
+            content=content.translate(_PLAIN_HYPHENS),
+            model=str(data.get("model") or request.model),
+        )
 
     def list_models(self) -> list[str]:
         try:
@@ -132,6 +138,10 @@ def _raise_for_status(name: str, response: httpx.Response) -> None:
     # a bad request, so it is retried like any other invalid reply.
     if status == 400 and "json_validate_failed" in response.text:
         raise ProviderError("malformed", f"{name} could not produce valid JSON.")
+    # OpenRouter also answers 429 when the host behind a free model is busy for everyone.
+    # That is an outage, not this account's quota, so it is retried and can fall back.
+    if status == 429 and "upstream_provider_shared_pool" in response.text:
+        raise ProviderError("unavailable", f"{name}: the model host is overloaded.")
     if status == 429:
         raise ProviderError("quota", f"{name} rate limit or quota reached.")
     if status in (401, 403):
