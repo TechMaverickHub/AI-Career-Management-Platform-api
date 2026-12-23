@@ -6,9 +6,12 @@ from typing import Annotated
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.integrations.llm.base import HealthStatus
+from app.integrations.llm.registry import FREE_SUFFIX
 from app.models.app_settings import ProviderName
 
 ModelName = Annotated[str, Field(min_length=1, max_length=100)]
+# OpenRouter also sells models; there is never a paid call.
+FreeModelName = Annotated[str, Field(max_length=100, pattern=f".+{FREE_SUFFIX}$")]
 
 
 class ProviderModels(BaseModel):
@@ -16,6 +19,7 @@ class ProviderModels(BaseModel):
 
     groq: ModelName | None = None
     ollama: ModelName | None = None
+    openrouter: FreeModelName | None = None
 
 
 class SettingsUpdate(BaseModel):
@@ -40,12 +44,18 @@ class EnvironmentSettings(BaseModel):
     cors_allowed_origins: list[str]
     llm_timeout_seconds: float
     groq_api_key_set: bool
+    openrouter_api_key_set: bool
 
 
 class SettingsResponse(BaseModel):
     llm: LLMSettings
     environment: EnvironmentSettings
     updated_at: datetime
+
+
+class ProviderModelsResponse(BaseModel):
+    provider: str
+    models: list[str]
 
 
 class ProviderStatusResponse(BaseModel):

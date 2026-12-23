@@ -61,6 +61,7 @@ def make_settings(**overrides: Any) -> Settings:
     values: dict[str, Any] = {
         "jwt_secret_key": TEST_SECRET,
         "groq_api_key": None,
+        "openrouter_api_key": None,
         "github_sync_token": None,
         "job_trigger_token": None,
         "cors_allowed_origins": [ALLOWED_ORIGIN],
@@ -135,6 +136,7 @@ def app(settings: Settings) -> FastAPI:
     app = create_app(settings)
     # Fakes by default: no test may reach a real LLM provider (a local Ollama included).
     app.state.llm_providers = {name: FakeProvider(name) for name in PROVIDER_NAMES}
+    app.state.llm_providers["openrouter"].configured = False  # no key, like a fresh install
     app.state.job_sources = {name: FakeJobSource(name) for name in SOURCE_NAMES}
     app.state.telegram = None  # tests that need it install a FakeTelegram link
     app.state.github = None  # likewise FakeGitHub

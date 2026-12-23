@@ -5,7 +5,9 @@ from dataclasses import dataclass
 
 from sqlalchemy.orm import Session
 
+from app.core.exceptions import ProviderUnavailableError
 from app.integrations.llm.base import LLMProvider, ProviderHealth
+from app.integrations.llm.errors import ProviderError
 from app.integrations.llm.registry import DEFAULT_MODELS, PROVIDER_NAMES
 from app.models.app_settings import AppSettings
 from app.repositories import settings_repository as repository
@@ -69,6 +71,13 @@ def provider_order(row: AppSettings) -> list[str]:
 
 def model_for(row: AppSettings, provider: str) -> str:
     return row.llm_models.get(provider) or DEFAULT_MODELS[provider]
+
+
+def provider_models(providers: Mapping[str, LLMProvider], name: str) -> list[str]:
+    try:
+        return sorted(providers[name].list_models())
+    except ProviderError as exc:
+        raise ProviderUnavailableError() from exc
 
 
 def provider_statuses(

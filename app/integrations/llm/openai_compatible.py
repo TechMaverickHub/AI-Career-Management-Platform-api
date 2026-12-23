@@ -1,4 +1,5 @@
-"""An adapter for any provider that speaks the OpenAI chat-completions protocol (Groq, Ollama).
+"""An adapter for any provider that speaks the OpenAI chat-completions protocol (Groq, Ollama,
+OpenRouter).
 
 It sends one request and translates every failure into a ProviderError. Retries, fallback and
 validation belong to llm_service.
@@ -33,11 +34,16 @@ class OpenAICompatibleProvider:
         strict_schema: bool,
         timeout_seconds: float,
         transport: httpx.BaseTransport | None = None,
+        free_suffix: str = "",
+        extra_body: dict[str, Any] | None = None,
     ) -> None:
         self.name = name
         self._api_key = api_key.get_secret_value() if api_key else ""
         self._requires_key = requires_key
         self._strict_schema = strict_schema
+        # Set for a catalogue that also sells models: only ids with this suffix are ever used.
+        self._free_suffix = free_suffix
+        self._extra_body = extra_body or {}
         self._client = httpx.Client(
             base_url=base_url.rstrip("/") + "/", timeout=timeout_seconds, transport=transport
         )
@@ -47,7 +53,10 @@ class OpenAICompatibleProvider:
         return bool(self._api_key) or not self._requires_key
 
     def generate(self, request: LLMRequest) -> LLMResponse:
+        if not request.model.endswith(self._free_suffix):
+            raise ProviderError("rejected", f"{self.name}: only free models are allowed.")
         body = {
+            **self._extra_body,
             "model": request.model,
             "messages": [
                 {"role": "system", "content": request.system},
@@ -72,6 +81,20 @@ class OpenAICompatibleProvider:
         if not isinstance(content, str) or not content.strip():
             raise ProviderError("malformed", "The reply had no message content.")
         return LLMResponse(content=content, model=str(data.get("model") or request.model))
+
+    def list_models(self) -> list[str]:
+        try:
+            data = self._send("GET", "models").json()["data"]
+            return sorted(str(item["id"]) for item in data if self._usable(item))
+        except (ValueError, KeyError, TypeError) as exc:  # not JSON, or not a model list
+            raise ProviderError("malformed", f"{self.name} sent no model list.") from exc
+
+    def _usable(self, item: dict[str, Any]) -> bool:
+        if not self._free_suffix:
+            return True
+        parameters = set(item.get("supported_parameters") or [])
+        json_capable = parameters & {"structured_outputs", "response_format"}
+        return str(item["id"]).endswith(self._free_suffix) and bool(json_capable)
 
     def health_check(self, model: str) -> ProviderHealth:
         if not self.configured:

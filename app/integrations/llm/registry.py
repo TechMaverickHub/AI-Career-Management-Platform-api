@@ -13,8 +13,13 @@ from app.integrations.llm.openai_compatible import OpenAICompatibleProvider
 
 ProviderFactory = Callable[[Settings], LLMProvider]
 
-PROVIDER_NAMES = ("groq", "ollama")
-DEFAULT_MODELS = {"groq": "openai/gpt-oss-20b", "ollama": "llama3.1:8b"}
+PROVIDER_NAMES = ("groq", "ollama", "openrouter")
+FREE_SUFFIX = ":free"
+DEFAULT_MODELS = {
+    "groq": "openai/gpt-oss-20b",
+    "ollama": "llama3.1:8b",
+    "openrouter": "z-ai/glm-5.3:free",
+}
 
 
 def _groq(settings: Settings) -> LLMProvider:
@@ -39,7 +44,25 @@ def _ollama(settings: Settings) -> LLMProvider:
     )
 
 
-PROVIDER_FACTORIES: dict[str, ProviderFactory] = {"groq": _groq, "ollama": _ollama}
+def _openrouter(settings: Settings) -> LLMProvider:
+    return OpenAICompatibleProvider(
+        "openrouter",
+        settings.openrouter_base_url,
+        settings.openrouter_api_key,
+        requires_key=True,
+        strict_schema=False,
+        timeout_seconds=settings.llm_timeout_seconds,
+        free_suffix=FREE_SUFFIX,
+        # Privacy: only hosts that do not store or train on prompts may serve the request.
+        extra_body={"provider": {"data_collection": "deny"}},
+    )
+
+
+PROVIDER_FACTORIES: dict[str, ProviderFactory] = {
+    "groq": _groq,
+    "ollama": _ollama,
+    "openrouter": _openrouter,
+}
 
 
 def build_providers(settings: Settings) -> dict[str, LLMProvider]:

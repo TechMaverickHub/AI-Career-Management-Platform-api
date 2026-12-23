@@ -40,6 +40,10 @@ class LLMProvider(Protocol):
         """One completion. Raises ProviderError for every failure."""
         ...
 
+    def list_models(self) -> list[str]:
+        """The model ids this app may use. Raises ProviderError."""
+        ...
+
     def health_check(self, model: str) -> ProviderHealth:
         """Reachability and whether `model` is offered. Never raises."""
         ...
