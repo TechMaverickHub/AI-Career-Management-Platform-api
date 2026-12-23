@@ -7,7 +7,7 @@ For the React dashboard. The backend is this repo; live schema at `/openapi.json
 | Part | Backend task | State |
 |---|---|---|
 | Question bank and revision | 025 | Merged into `main` |
-| Projects, resume project import, project questions | 026 | Branch `task/026-projects`, not pushed: run the backend locally |
+| Projects, resume project import, project questions | 026 | Merged into `main` |
 | Model switching | 027 | Already done in dashboard task 011; nothing to do here |
 
 ## Shared rules
