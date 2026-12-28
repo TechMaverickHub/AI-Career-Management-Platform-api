@@ -87,3 +87,30 @@ class DashboardHealth(BaseModel):
     version: str
     # Whether each LLM provider is configured (no network call; see GET /settings/providers).
     providers: dict[str, Literal["configured", "not_configured"]]
+
+
+class LLMCallSummary(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    created_at: datetime
+    provider: str
+    model: str
+    prompt_id: str
+    prompt_version: str
+    attempt: int
+    outcome: str
+    latency_ms: int
+    http_status: int | None
+
+
+class LLMCallDetail(LLMCallSummary):
+    schema_name: str
+    system_text: str
+    user_text: str
+    response_body: str | None
+    error_detail: str | None
+
+
+class LLMCallsCleared(BaseModel):
+    deleted: int

@@ -28,12 +28,14 @@ class SettingsUpdate(BaseModel):
     primary_provider: ProviderName | None = None
     fallback_enabled: bool | None = None
     models: ProviderModels | None = None
+    call_log_enabled: bool | None = None
 
 
 class LLMSettings(BaseModel):
     primary_provider: str
     fallback_enabled: bool
     models: dict[str, str]
+    call_log_enabled: bool
 
 
 class EnvironmentSettings(BaseModel):

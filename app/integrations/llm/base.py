@@ -19,6 +19,7 @@ class LLMRequest:
 class LLMResponse:
     content: str  # the raw JSON text; the service validates it
     model: str
+    body: str = ""  # the whole reply as received, for the call log
 
 
 @dataclass(frozen=True)
