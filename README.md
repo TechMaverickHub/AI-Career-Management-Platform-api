@@ -127,3 +127,25 @@ uv run alembic check
 ```
 
 New migration (sequential ids): `uv run alembic revision --autogenerate -m "add jobs" --rev-id 0003`.
+
+## Naukri helper (task 030)
+
+Applies one approved headline or key-skills update. It types the headline and **never clicks
+anything on Naukri**: you open the editor, check the text and click Save. Run it by hand on
+your own Windows PC (needs Microsoft Edge).
+
+```powershell
+uv run --group helper python -m helper --api-url https://your-api.onrender.com --username <name>
+```
+
+1. Approve a suggestion in the dashboard.
+2. Run the command and type your API password.
+3. First time only: sign in to Naukri in the window that opens.
+4. Click the pencil next to "Resume headline"; the text is typed for you. For key skills, or
+   if the field is not found, the helper prints the text for you to enter.
+5. Click Save on Naukri, then type `saved`. The helper reloads, checks and reports.
+
+The Edge profile (your Naukri cookies) and screenshots stay in
+`%LOCALAPPDATA%\career-naukri-helper`. The headline field selectors have not been tried
+against the live site. The check is weak for key skills: a skill elsewhere on the page counts.
+
