@@ -56,6 +56,7 @@ def test_defaults_and_no_secrets(client: TestClient, auth_headers: dict[str, str
             "ollama": "llama3.1:8b",
             "openrouter": "z-ai/glm-5.3:free",
         },
+        "call_log_enabled": False,
     }
     assert data["environment"]["groq_api_key_set"] is False
     assert "jwt_secret_key" not in str(data) and "database_url" not in str(data)

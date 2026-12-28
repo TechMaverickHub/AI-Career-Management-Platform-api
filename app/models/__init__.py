@@ -16,6 +16,7 @@ from app.models.job_feed import JobCollectionRun, JobFeed
 from app.models.job_match import JobMatchScore
 from app.models.learning import LearningActivity
 from app.models.learning_roadmap import LearningRoadmap
+from app.models.llm_call_log import LLMCallLog
 from app.models.notification import Notification
 from app.models.profile_optimizer import (
     ProfileApproval,
@@ -49,6 +50,7 @@ __all__ = [
     "JobFeed",
     "JobMatchScore",
     "JobSource",
+    "LLMCallLog",
     "LearningActivity",
     "LearningRoadmap",
     "Notification",

@@ -50,6 +50,9 @@ def update(session: Session, data: SettingsUpdate) -> AppSettings:
     if data.fallback_enabled is not None and data.fallback_enabled != row.llm_fallback_enabled:
         row.llm_fallback_enabled = data.fallback_enabled
         changed.append("fallback_enabled")
+    if data.call_log_enabled is not None and data.call_log_enabled != row.llm_call_log_enabled:
+        row.llm_call_log_enabled = data.call_log_enabled
+        changed.append("call_log_enabled")
     models = {**row.llm_models, **data.models.model_dump(exclude_none=True)} if data.models else {}
     if models and models != row.llm_models:
         row.llm_models = models  # a new dict, so the JSON column is seen as changed

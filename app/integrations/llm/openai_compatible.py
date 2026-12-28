@@ -12,7 +12,7 @@ import httpx
 from pydantic import SecretStr
 
 from app.integrations.llm.base import HealthStatus, LLMRequest, LLMResponse, ProviderHealth
-from app.integrations.llm.errors import ProviderError
+from app.integrations.llm.errors import ErrorKind, ProviderError
 
 # Reasoning models (gpt-oss) spend the provider's default 2048 completion tokens thinking, and
 # Groq then fails the call with an empty reply (400 json_validate_failed). Extraction needs
@@ -76,17 +76,7 @@ class OpenAICompatibleProvider:
                 },
             },
         }
-        data = self._send("POST", "chat/completions", json=body).json()
-        try:
-            content = data["choices"][0]["message"]["content"]
-        except (KeyError, IndexError, TypeError) as exc:
-            raise ProviderError("malformed", "The reply had no message content.") from exc
-        if not isinstance(content, str) or not content.strip():
-            raise ProviderError("malformed", "The reply had no message content.")
-        return LLMResponse(
-            content=content.translate(_PLAIN_HYPHENS),
-            model=str(data.get("model") or request.model),
-        )
+        return _parse(self._send("POST", "chat/completions", json=body), request.model)
 
     def list_models(self) -> list[str]:
         try:
@@ -130,22 +120,52 @@ class OpenAICompatibleProvider:
         return response
 
 
+def _parse(response: httpx.Response, requested_model: str) -> LLMResponse:
+    try:
+        data = response.json()
+        content = data["choices"][0]["message"]["content"]
+    except (ValueError, KeyError, IndexError, TypeError) as exc:  # ValueError: not JSON
+        raise _no_content(response) from exc
+    if not isinstance(content, str) or not content.strip():
+        raise _no_content(response)
+    return LLMResponse(
+        content=content.translate(_PLAIN_HYPHENS),
+        model=str(data.get("model") or requested_model),
+        body=response.text,
+    )
+
+
+def _no_content(response: httpx.Response) -> ProviderError:
+    return ProviderError(
+        "malformed",
+        "The reply had no message content.",
+        status=response.status_code,
+        body=response.text,
+    )
+
+
 def _raise_for_status(name: str, response: httpx.Response) -> None:
     status = response.status_code
     if status < 400:
         return
+    kind, message = _classify(name, response)
+    raise ProviderError(kind, message, status=status, body=response.text)
+
+
+def _classify(name: str, response: httpx.Response) -> tuple[ErrorKind, str]:
+    status = response.status_code
     # Groq answers 400 when the model's own output broke the schema: a flaky generation, not
     # a bad request, so it is retried like any other invalid reply.
     if status == 400 and "json_validate_failed" in response.text:
-        raise ProviderError("malformed", f"{name} could not produce valid JSON.")
+        return "malformed", f"{name} could not produce valid JSON."
     # OpenRouter also answers 429 when the host behind a free model is busy for everyone.
     # That is an outage, not this account's quota, so it is retried and can fall back.
     if status == 429 and "upstream_provider_shared_pool" in response.text:
-        raise ProviderError("unavailable", f"{name}: the model host is overloaded.")
+        return "unavailable", f"{name}: the model host is overloaded."
     if status == 429:
-        raise ProviderError("quota", f"{name} rate limit or quota reached.")
+        return "quota", f"{name} rate limit or quota reached."
     if status in (401, 403):
-        raise ProviderError("auth", f"{name} refused the API key.")
+        return "auth", f"{name} refused the API key."
     if status >= 500:
-        raise ProviderError("unavailable", f"{name} failed ({status}).")
-    raise ProviderError("rejected", f"{name} rejected the request ({status}).")
+        return "unavailable", f"{name} failed ({status})."
+    return "rejected", f"{name} rejected the request ({status})."

@@ -240,3 +240,27 @@ def test_non_breaking_hyphens_in_a_reply_become_plain_hyphens() -> None:
     provider = _provider(lambda _: httpx.Response(200, json=reply))
 
     assert provider.generate(REQUEST).content == '{"name": "Multi-tenant"}'
+
+
+@pytest.mark.parametrize(
+    ("response", "kind"),
+    [
+        (httpx.Response(400, text=SECRET_BODY), "rejected"),
+        (httpx.Response(200, text=SECRET_BODY), "malformed"),
+    ],
+)
+def test_a_failure_carries_status_and_body_apart_from_the_message(
+    response: httpx.Response, kind: str
+) -> None:
+    with pytest.raises(ProviderError) as caught:
+        _provider(lambda _: response).generate(REQUEST)
+
+    error = caught.value
+    assert (error.kind, error.status, error.body) == (kind, response.status_code, SECRET_BODY)
+    assert SECRET_BODY not in error.message
+
+
+def test_a_reply_keeps_the_body_as_received() -> None:
+    response = _provider(lambda _: _reply('{"ok": true}')).generate(REQUEST)
+
+    assert json.loads(response.body)["choices"][0]["message"]["content"] == '{"ok": true}'

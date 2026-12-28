@@ -33,6 +33,7 @@ def _response(row: AppSettingsRow, config: Settings) -> SettingsResponse:
             primary_provider=row.llm_primary_provider,
             fallback_enabled=row.llm_fallback_enabled,
             models={**DEFAULT_MODELS, **row.llm_models},
+            call_log_enabled=row.llm_call_log_enabled,
         ),
         environment=EnvironmentSettings(
             log_level=config.log_level,
@@ -61,8 +62,9 @@ def get_settings(_: CurrentUser, db: DbSession, config: AppSettings) -> Envelope
     summary="Update the LLM provider choices",
     description=(
         "Partial: `primary_provider` (`groq|ollama|openrouter`), `fallback_enabled`, "
-        "`models.{groq,ollama,openrouter}` (OpenRouter ids must end `:free`). Free only; there "
-        "is never a paid fallback. Keys stay in `.env`."
+        "`models.{groq,ollama,openrouter}` (OpenRouter ids must end `:free`), `call_log_enabled` "
+        "(keeps prompt and reply text). Free only; there is never a paid fallback. Keys stay in "
+        "`.env`."
     ),
     responses=error_responses(401, 422),
 )

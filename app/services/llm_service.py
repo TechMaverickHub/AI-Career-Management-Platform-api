@@ -9,6 +9,8 @@ Policy (coding-standards.md "AI", architecture.md "Reliability"):
 - A quota error stops the call (PROVIDER_QUOTA_EXCEEDED): quotas are reported, not hidden.
 - Every attempt is audited as `llm.call` with metadata only, never prompt or reply text. The
   audit rows are committed here, also on failure, so call this before changing other data.
+- When the call log is switched on in settings, each attempt's prompt and reply are also kept
+  (llm_log_service), in the same commit.
 """
 
 import time
@@ -23,7 +25,8 @@ from app.core.exceptions import ProviderQuotaExceededError, ProviderUnavailableE
 from app.integrations.llm.base import LLMProvider, LLMRequest
 from app.integrations.llm.errors import ProviderError
 from app.integrations.llm.prompts import Prompt
-from app.services import audit_service, settings_service
+from app.models.llm_call_log import LLMCallLog
+from app.services import audit_service, llm_log_service, settings_service
 
 RETRY_DELAY_SECONDS = 1.0
 _RETRYABLE = frozenset({"unavailable", "malformed", "invalid_output"})
@@ -43,6 +46,16 @@ class _Call:
     output_model: type[BaseModel]
     # Passed to the output model's validators, e.g. the context sections a reply may cite.
     validation_context: dict[str, Any] | None
+    keep_log: bool
+
+
+@dataclass(frozen=True)
+class _Reply:
+    """What came back, kept only for the call log."""
+
+    status: int | None = None
+    body: str | None = None
+    error: str | None = None
 
 
 def generate_structured[T: BaseModel](
@@ -54,7 +67,13 @@ def generate_structured[T: BaseModel](
     validation_context: dict[str, Any] | None = None,
 ) -> StructuredResult[T]:
     settings = settings_service.get_or_create(session)
-    call = _Call(prompt, prompt.render(variables), output_model, validation_context)
+    call = _Call(
+        prompt,
+        prompt.render(variables),
+        output_model,
+        validation_context,
+        settings.llm_call_log_enabled,
+    )
     try:
         for name in settings_service.provider_order(settings):
             model = settings_service.model_for(settings, name)
@@ -94,30 +113,48 @@ def _attempt(
         output_schema=call.output_model.model_json_schema(),
     )
     started = time.perf_counter()
-    result: StructuredResult[BaseModel] | None = None
+    outcome, result, reply = _send(provider, request, call)
+    latency_ms = round((time.perf_counter() - started) * 1000)
+    metadata = {
+        "provider": provider.name,
+        "model": model,
+        "prompt_id": call.prompt.prompt_id,
+        "prompt_version": call.prompt.version,
+        "outcome": outcome,
+        "latency_ms": latency_ms,
+        "attempt": attempt,
+    }
+    message = "LLM call succeeded." if result else "LLM call failed."
+    audit_service.record_event(session, "llm.call", message, metadata=metadata)
+    if call.keep_log:
+        llm_log_service.record(session, _log_row(metadata, request, reply))
+    return outcome, result
+
+
+def _send(
+    provider: LLMProvider, request: LLMRequest, call: _Call
+) -> tuple[str, StructuredResult[BaseModel] | None, _Reply]:
     try:
         response = provider.generate(request)
+    except ProviderError as exc:
+        return exc.kind, None, _Reply(exc.status, exc.body, exc.message)
+    try:
         value = call.output_model.model_validate_json(
             response.content, context=call.validation_context
         )
-        outcome, result = "ok", StructuredResult(value, provider.name, response.model)
-    except ProviderError as exc:
-        outcome = exc.kind
-    except ValidationError:  # not JSON, or not the requested shape: never used or stored
-        outcome = "invalid_output"
-    latency_ms = round((time.perf_counter() - started) * 1000)
-    audit_service.record_event(
-        session,
-        "llm.call",
-        "LLM call succeeded." if result else "LLM call failed.",
-        metadata={
-            "provider": provider.name,
-            "model": model,
-            "prompt_id": call.prompt.prompt_id,
-            "prompt_version": call.prompt.version,
-            "outcome": outcome,
-            "latency_ms": latency_ms,
-            "attempt": attempt,
-        },
+    except ValidationError as exc:  # not JSON, or not the requested shape: never used
+        return "invalid_output", None, _Reply(200, response.body, str(exc))
+    result = StructuredResult(value, provider.name, response.model)
+    return "ok", result, _Reply(200, response.body)
+
+
+def _log_row(metadata: dict[str, Any], request: LLMRequest, reply: _Reply) -> LLMCallLog:
+    return LLMCallLog(
+        **metadata,
+        schema_name=request.schema_name,
+        system_text=request.system,
+        user_text=request.user,
+        http_status=reply.status,
+        response_body=reply.body,
+        error_detail=reply.error,
     )
-    return outcome, result
