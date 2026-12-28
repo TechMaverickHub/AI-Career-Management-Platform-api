@@ -1,7 +1,9 @@
 """The resume project extraction agent: proposes projects, never saves them.
 
-Like the skill extractor, everything it returns must occur in the sanitized resume text:
-the name, role, period, each technology and each highlight line.
+Like the skill extractor, it only passes on what occurs in the sanitized resume text. Unlike
+it, one unsupported claim does not reject the reply: a reply holds dozens of claims, and a
+converted two-column resume breaks sentences apart. The claim is dropped instead: a whole
+project if its name is unsupported, otherwise the role, period, technology or highlight line.
 """
 
 from collections.abc import Mapping
@@ -33,13 +35,14 @@ class ResumeProject(BaseModel):
     tech_stack: TechStack
     highlights: list[Highlight] = Field(max_length=10)
 
-    def claims(self) -> list[str]:
-        return [
-            self.name,
-            *filter(None, (self.role, self.period)),
-            *self.tech_stack,
-            *self.highlights,
-        ]
+    def keep_supported(self, text: str) -> None:
+        def supported(claim: str) -> bool:
+            return normalise(claim) in text
+
+        self.role = self.role if self.role and supported(self.role) else None
+        self.period = self.period if self.period and supported(self.period) else None
+        self.tech_stack = [item for item in self.tech_stack if supported(item)]
+        self.highlights = [line for line in self.highlights if supported(line)]
 
 
 class ResumeProjectsOutput(BaseModel):
@@ -48,12 +51,11 @@ class ResumeProjectsOutput(BaseModel):
     projects: list[ResumeProject] = Field(max_length=20)
 
     @model_validator(mode="after")
-    def only_supported_claims(self, info: ValidationInfo) -> "ResumeProjectsOutput":
+    def drop_unsupported_claims(self, info: ValidationInfo) -> "ResumeProjectsOutput":
         text = (info.context or {}).get("resume_text", "")
+        self.projects = [p for p in self.projects if normalise(p.name) in text]
         for project in self.projects:
-            for claim in project.claims():
-                if normalise(claim) not in text:
-                    raise ValueError(f"not in the resume: {claim!r}")
+            project.keep_supported(text)
         return self
 
 
