@@ -200,30 +200,51 @@ def test_resume_projects_are_proposed_not_saved(
 
 
 @pytest.mark.parametrize(
-    "invented",
+    ("invented", "expected"),
     [
-        {"name": "Rocket"},
-        {"role": "CTO"},
-        {"period": "1999"},
-        {"tech_stack": ["Kafka"]},
-        {"highlights": ["Led a team of ten."]},
+        ({"role": "CTO"}, {"role": None}),
+        ({"period": "1999"}, {"period": None}),
+        ({"tech_stack": ["FastAPI", "Kafka", "Postgres"]}, {}),
+        ({"highlights": [*PROPOSAL["highlights"], "Led a team of ten."]}, {}),
     ],
 )
-def test_an_unsupported_project_claim_is_rejected(
+def test_an_unsupported_claim_is_dropped_and_the_rest_is_kept(
     client: TestClient,
     auth_headers: dict[str, str],
     groq: FakeProvider,
     invented: dict[str, Any],
+    expected: dict[str, Any],
 ) -> None:
-    groq.script = [
-        json.dumps({"projects": [PROPOSAL | invented]}),
-        json.dumps({"projects": [PROPOSAL]}),
-    ]
+    groq.script = [json.dumps({"projects": [PROPOSAL | invented]})]
 
     response = client.post(EXTRACT, headers=auth_headers, json={"markdown": MARKDOWN})
 
     assert response.status_code == 200, response.text
-    assert len(groq.requests) == 2
+    assert len(groq.requests) == 1
+    (project,) = response.json()["data"]["projects"]
+    assert (
+        project
+        == {
+            "name": "Ledger",
+            "role": "Backend lead",
+            "period": "2023",
+            "tech_stack": ["FastAPI", "Postgres"],
+            "description": "\n".join(PROPOSAL["highlights"]),
+            "url": None,
+        }
+        | expected
+    )
+
+
+def test_a_project_whose_name_is_not_in_the_resume_is_dropped(
+    client: TestClient, auth_headers: dict[str, str], groq: FakeProvider
+) -> None:
+    groq.script = [json.dumps({"projects": [PROPOSAL | {"name": "Rocket"}, PROPOSAL]})]
+
+    response = client.post(EXTRACT, headers=auth_headers, json={"markdown": MARKDOWN})
+
+    assert response.status_code == 200, response.text
+    assert [p["name"] for p in response.json()["data"]["projects"]] == ["Ledger"]
 
 
 def test_a_provider_quota_is_a_503(
