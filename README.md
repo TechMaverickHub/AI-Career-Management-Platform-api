@@ -132,7 +132,8 @@ New migration (sequential ids): `uv run alembic revision --autogenerate -m "add 
 
 Applies one approved headline or key-skills update. It types the headline and **never clicks
 anything on Naukri**: you open the editor, check the text and click Save. Run it by hand on
-your own Windows PC (needs Microsoft Edge).
+your own Windows PC (Firefox; install it once with
+`uv run --group helper playwright install firefox`).
 
 ```powershell
 uv run --group helper python -m helper --api-url https://your-api.onrender.com --username <name>
@@ -145,7 +146,7 @@ uv run --group helper python -m helper --api-url https://your-api.onrender.com -
    if the field is not found, the helper prints the text for you to enter.
 5. Click Save on Naukri, then type `saved`. The helper reloads, checks and reports.
 
-The Edge profile (your Naukri cookies) and screenshots stay in
+The Firefox profile (your Naukri cookies) and screenshots stay in
 `%LOCALAPPDATA%\career-naukri-helper`. The headline field selectors have not been tried
 against the live site. The check is weak for key skills: a skill elsewhere on the page counts.
 
