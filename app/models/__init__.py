@@ -26,6 +26,7 @@ from app.models.profile_optimizer import (
 )
 from app.models.project import Project
 from app.models.question import Question
+from app.models.question_attempt import QuestionAttempt
 from app.models.recruiter import Recruiter, RecruiterInteraction
 from app.models.skill import Skill, SkillEvidence
 from app.models.sync import SyncEvent, SyncState
@@ -61,6 +62,7 @@ __all__ = [
     "ProfileUpdateVerification",
     "Project",
     "Question",
+    "QuestionAttempt",
     "Recruiter",
     "RecruiterInteraction",
     "RevokedToken",

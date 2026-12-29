@@ -15,6 +15,7 @@ from app.api.v1 import (
     learning,
     naukri_updates,
     notifications,
+    practice,
     profile_optimizer,
     projects,
     questions,
@@ -45,6 +46,7 @@ api_router.include_router(learning.router)
 api_router.include_router(interviews.router)
 api_router.include_router(projects.router)
 api_router.include_router(questions.router)
+api_router.include_router(practice.router)
 api_router.include_router(notifications.router)
 api_router.include_router(naukri_updates.router)  # before profile_optimizer's {id} routes
 api_router.include_router(profile_optimizer.router)
