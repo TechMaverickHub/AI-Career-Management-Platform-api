@@ -1,4 +1,4 @@
-"""The Naukri profile page in the user's installed Edge. Reads and types; never clicks.
+"""The Naukri profile page in Playwright's Firefox. Reads and types; never clicks.
 
 The headline selectors are unverified against the live site: when none matches, the flow
 asks the user to paste the text instead.
@@ -38,8 +38,8 @@ class NaukriPage:
 
     def __enter__(self) -> "NaukriPage":
         self._playwright = sync_playwright().start()
-        self._context = self._playwright.chromium.launch_persistent_context(
-            str(self._user_data), channel="msedge", headless=self._headless
+        self._context = self._playwright.firefox.launch_persistent_context(
+            str(self._user_data), headless=self._headless
         )
         self.page = self._context.pages[0] if self._context.pages else self._context.new_page()
         return self

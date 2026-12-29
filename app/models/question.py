@@ -1,6 +1,7 @@
 """The question bank: the user's own questions and answers, revised on a spacing schedule.
 
-The text is the user's and stays local; it is never written to audit events.
+The text is the user's: never written to audit events, and sent to an LLM (sanitized) only when
+the user practises the question (task 031).
 """
 
 from datetime import date, datetime

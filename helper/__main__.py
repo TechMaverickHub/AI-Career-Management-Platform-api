@@ -53,7 +53,7 @@ def main() -> int:
         # A long timeout: a sleeping free-tier host takes about a minute to wake.
         with httpx.Client(base_url=args.api_url, timeout=90) as http:
             api = ApiClient(http, username, password)
-            with NaukriPage(home / "browser", args.profile_url) as page:
+            with NaukriPage(home / "firefox", args.profile_url) as page:
                 run(api, page, _Terminal(), home / "screenshots")
     except (ApiError, httpx.HTTPError, PlaywrightError) as exc:
         print(f"Stopped: {exc}", file=sys.stderr)
