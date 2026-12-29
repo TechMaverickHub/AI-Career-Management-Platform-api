@@ -13,6 +13,7 @@ class AttemptCreate(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     answer: AnswerText
+    follow_up_to: str | None = None  # the attempt whose follow-up this answers
 
 
 class AttemptRating(BaseModel):
@@ -26,6 +27,7 @@ class AttemptResponse(BaseModel):
 
     id: str
     question_id: str
+    parent_id: str | None
     answer: str
     feedback: AnswerFeedback | None
     rating: int | None

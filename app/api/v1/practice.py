@@ -25,10 +25,11 @@ router = APIRouter(tags=["practice"])
     summary="Answer a question from memory and get feedback",
     description=(
         "The answer is saved first. If no provider can reply, still 201, with `feedback: null` "
-        "and `feedback_error`. The text is sanitized before it is sent."
+        "and `feedback_error`. The text is sanitized before it is sent. To answer the "
+        "follow-up, send `follow_up_to` with that attempt's id (409 if it has no feedback)."
     ),
     status_code=status.HTTP_201_CREATED,
-    responses=error_responses(401, 404, 422),
+    responses=error_responses(401, 404, 409, 422),
 )
 def create_attempt(
     question_id: str,
@@ -37,7 +38,7 @@ def create_attempt(
     db: DbSession,
     providers: LLMProviders,
 ) -> Envelope[AttemptCreated]:
-    attempt, error = service.create_attempt(db, providers, question_id, body.answer)
+    attempt, error = service.create_attempt(db, providers, question_id, body)
     data = AttemptCreated.model_validate(attempt)
     data.feedback_error = error
     return success_response(data, message="Answer saved.")

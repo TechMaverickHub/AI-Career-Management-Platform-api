@@ -25,7 +25,7 @@ from app.services import llm_service
 from app.services.llm_service import StructuredResult
 from app.utils.sanitization import sanitize_text
 
-FEEDBACK_PROMPT = ("answer_feedback", "v1")
+FEEDBACK_PROMPT = ("answer_feedback", "v2")
 _NUMBER = re.compile(r"\d+(?:\.\d+)?")
 
 

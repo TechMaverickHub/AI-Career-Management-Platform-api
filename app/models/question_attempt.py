@@ -17,6 +17,10 @@ class QuestionAttempt(Base):
     question_id: Mapped[str] = mapped_column(
         ForeignKey("questions.id", ondelete="CASCADE"), index=True
     )
+    # Set when this answers the parent's follow-up "why" instead of the question itself.
+    parent_id: Mapped[str | None] = mapped_column(
+        ForeignKey("question_attempts.id", ondelete="CASCADE"), index=True
+    )
     answer: Mapped[str] = mapped_column(Text)
     # None until a provider replies; a failed call still keeps the answer.
     feedback: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))

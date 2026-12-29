@@ -12,23 +12,36 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.agents import answer_coach
-from app.core.exceptions import NotFoundError, ProviderQuotaExceededError, ProviderUnavailableError
+from app.core.exceptions import (
+    ConflictError,
+    NotFoundError,
+    ProviderQuotaExceededError,
+    ProviderUnavailableError,
+)
 from app.integrations.llm.base import LLMProvider
 from app.models.question import Question, today
 from app.models.question_attempt import QuestionAttempt
 from app.repositories import practice_repository as repository
 from app.schemas.common import PageParams
-from app.schemas.practice import ProgressParams, WeekProgress
+from app.schemas.practice import AttemptCreate, ProgressParams, WeekProgress
 from app.services import audit_service, project_service, question_service
+
+# Enough to stop the next "why" repeating itself without growing the prompt without bound.
+MAX_EARLIER_SENT = 3
 
 
 def create_attempt(
-    session: Session, providers: Mapping[str, LLMProvider], question_id: str, answer: str
+    session: Session,
+    providers: Mapping[str, LLMProvider],
+    question_id: str,
+    data: AttemptCreate,
 ) -> tuple[QuestionAttempt, str | None]:
     """The saved attempt, and the error code if no feedback could be had."""
     question = question_service.get_question(session, question_id)
-    facts = _facts(session, question, answer)
-    attempt = QuestionAttempt(question_id=question.id, answer=answer)
+    chain = _chain(session, question.id, data.follow_up_to)
+    facts = _facts(session, question, chain, data.answer)
+    attempt = QuestionAttempt(question_id=question.id, parent_id=data.follow_up_to)
+    attempt.answer = data.answer
     repository.add(session, attempt)
     _record(session, attempt, "attempted", "Practice answer saved.", {})
     session.commit()
@@ -46,9 +59,7 @@ def create_attempt(
 def rate_attempt(
     session: Session, question_id: str, attempt_id: str, rating: int
 ) -> QuestionAttempt:
-    attempt = repository.get(session, attempt_id)
-    if attempt is None or attempt.question_id != question_id:
-        raise NotFoundError("Attempt")
+    attempt = _get_attempt(session, question_id, attempt_id)
     attempt.rating = rating
     _record(session, attempt, "rated", "Practice answer rated.", {"rating": rating})
     session.commit()
@@ -89,7 +100,36 @@ def _monday(day: date) -> date:
     return day - timedelta(days=day.weekday())
 
 
-def _facts(session: Session, question: Question, answer: str) -> dict[str, Any]:
+def _get_attempt(session: Session, question_id: str, attempt_id: str) -> QuestionAttempt:
+    attempt = repository.get(session, attempt_id)
+    if attempt is None or attempt.question_id != question_id:
+        raise NotFoundError("Attempt")
+    return attempt
+
+
+def _chain(session: Session, question_id: str, parent_id: str | None) -> list[QuestionAttempt]:
+    """The attempts being followed up, oldest first; empty for a fresh answer."""
+    if parent_id is None:
+        return []
+    parent = _get_attempt(session, question_id, parent_id)
+    if parent.feedback is None:
+        raise ConflictError("That attempt has no follow-up question to answer.")
+    chain = [parent]
+    while chain[0].parent_id:
+        chain.insert(0, _get_attempt(session, question_id, chain[0].parent_id))
+    return chain
+
+
+def _exchange(question: Question, chain: list[QuestionAttempt]) -> list[dict[str, str]]:
+    """What was asked and answered so far: each attempt answered its parent's follow-up."""
+    asked = [question.question, *(a.feedback["follow_up"] for a in chain[:-1])]
+    turns = [{"question": q, "answer": a.answer} for q, a in zip(asked, chain, strict=False)]
+    return turns[-MAX_EARLIER_SENT:]
+
+
+def _facts(
+    session: Session, question: Question, chain: list[QuestionAttempt], answer: str
+) -> dict[str, Any]:
     project = None
     if question.project_id:
         found = project_service.get_project(session, question.project_id)
@@ -100,8 +140,10 @@ def _facts(session: Session, question: Question, answer: str) -> dict[str, Any]:
             "tech_stack": found.tech_stack,
         }
     return {
-        "question": question.question,
-        "reference_answer": question.answer,
+        "question": chain[-1].feedback["follow_up"] if chain else question.question,
+        # The saved answer is for the original question, not for a follow-up.
+        "reference_answer": None if chain else question.answer,
+        "earlier": _exchange(question, chain),
         "skill": question.skill.name if question.skill else None,
         "project": project,
         "practice_answer": answer,

@@ -119,3 +119,45 @@ def test_an_attempt_is_rated_only_under_its_own_question(
 
     path = f"{API}/questions/other/attempts/{attempt['id']}"
     assert client.patch(path, headers=auth_headers, json={"rating": 3}).status_code == 404
+
+
+def _follow_up(client: TestClient, headers: dict[str, str], question_id: str, to: str) -> Any:
+    return client.post(
+        f"{API}/questions/{question_id}/attempts",
+        headers=headers,
+        json={"answer": "Because of reference counting.", "follow_up_to": to},
+    )
+
+
+def test_follow_ups_are_answered_in_a_chain(
+    client: TestClient, auth_headers: dict[str, str], groq: FakeProvider
+) -> None:
+    second = FEEDBACK | {"follow_up": "Why reference counting?"}
+    groq.script = [json.dumps(FEEDBACK), json.dumps(second), json.dumps(FEEDBACK)]
+    question_id = _question(client, auth_headers, answer="Saved reference.")
+    root = _attempt(client, auth_headers, question_id)
+
+    child = _follow_up(client, auth_headers, question_id, root["id"]).json()["data"]
+    _follow_up(client, auth_headers, question_id, child["id"])
+
+    assert child["parent_id"] == root["id"]
+    facts = json.loads(groq.requests[2].user.split("\n", 1)[1])
+    assert facts["question"] == "Why reference counting?"
+    assert facts["reference_answer"] is None
+    assert [turn["question"] for turn in facts["earlier"]] == [
+        "What is the GIL?",
+        FEEDBACK["follow_up"],
+    ]
+
+
+def test_only_a_follow_up_of_this_question_can_be_answered(
+    client: TestClient, auth_headers: dict[str, str], groq: FakeProvider
+) -> None:
+    groq.script = [json.dumps(FEEDBACK), ProviderError("quota", "limit")]
+    question_id = _question(client, auth_headers)
+    reviewed = _attempt(client, auth_headers, question_id)
+    unreviewed = _attempt(client, auth_headers, question_id)
+    other = _question(client, auth_headers)
+
+    assert _follow_up(client, auth_headers, other, reviewed["id"]).status_code == 404
+    assert _follow_up(client, auth_headers, question_id, unreviewed["id"]).status_code == 409
